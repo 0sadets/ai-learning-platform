@@ -12,6 +12,16 @@ namespace AiLearningPlatform.Infrastructure.Data
               : base(options)
         {
         }
+        //public DbSet<ApplicationUser> ApplicationUsers { get; set; }
+        public DbSet<Course> Courses { get; set; }
+        public DbSet<Enrollment> Enrollments { get; set; }
+        public DbSet<CourseMaterial> CourseMaterials { get; set; }
+        public DbSet<Test> Tests { get; set; }
+        public DbSet<Question> Questions { get; set; }
+        public DbSet<AnswerOption> AnswerOptions { get; set; }
+        public DbSet<TestAttempt> TestAttempts { get; set; }
+        public DbSet<StudentAnswer> StudentAnswers { get; set; }
+        public DbSet<StudentAnswerOption> StudentAnswerOptions { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {

@@ -6,5 +6,13 @@ namespace AiLearningPlatform.Models.Domain.Entities
     {
         public string FirstName { get; set; } = null!;
         public string LastName { get; set; } = null!;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public ICollection<Course> CreatedCourses { get; set; } = new List<Course>();
+        public ICollection<Enrollment> Enrollments { get; set; } = new List<Enrollment>();
+        public ICollection<TestAttempt> TestAttempts { get; set; }
+            = new List<TestAttempt>();
+
+
+
     }
 }
