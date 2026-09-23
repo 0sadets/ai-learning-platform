@@ -1,4 +1,5 @@
-﻿using System.Net;
+﻿using AiLearningPlatform.Exceptions;
+using System.Net;
 using System.Text.Json;
 
 namespace AiLearningPlatform.Infrastructure.Middlewares
@@ -39,8 +40,14 @@ namespace AiLearningPlatform.Infrastructure.Middlewares
                 UnauthorizedAccessException =>
                     HttpStatusCode.Unauthorized,
 
+                KeyNotFoundException =>
+                    HttpStatusCode.NotFound,
+
                 InvalidOperationException =>
                     HttpStatusCode.BadRequest,
+
+                ForbiddenException =>
+                    HttpStatusCode.Forbidden,
 
                 _ =>
                     HttpStatusCode.InternalServerError
