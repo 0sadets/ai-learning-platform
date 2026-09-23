@@ -5,10 +5,13 @@ EXPOSE 8080
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
-COPY ["AiLearningPlatform.csproj", "./"]
-RUN dotnet restore "AiLearningPlatform.csproj"
+COPY ["AiLearningPlatform/AiLearningPlatform.csproj", "AiLearningPlatform/"]
+RUN dotnet restore "AiLearningPlatform/AiLearningPlatform.csproj"
 
 COPY . .
+
+WORKDIR "/src/AiLearningPlatform"
+
 RUN dotnet publish "AiLearningPlatform.csproj" \
     -c Release \
     -o /app/publish \
