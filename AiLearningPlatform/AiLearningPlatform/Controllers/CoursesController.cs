@@ -77,6 +77,6 @@ namespace AiLearningPlatform.Controllers
             await _courseService.DeleteAsync(id);
 
             return NoContent();
-        }
+        }// test
     }
 }
