@@ -1,6 +1,7 @@
 ﻿using AiLearningPlatform.Models.Domain.Entities;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore;
+using AiLearningPlatform.Models.Domain.Enums;
 
 namespace AiLearningPlatform.Infrastructure.Data.Configurations
 {
@@ -15,12 +16,18 @@ namespace AiLearningPlatform.Infrastructure.Data.Configurations
                 .IsRequired()
                 .HasDefaultValueSql("NOW()");
 
+
+
             builder.HasIndex(e => new
             {
                 e.CourseId,
                 e.UserId
             })
             .IsUnique();
+            builder.Property(e => e.Source)
+                .HasConversion<int>()
+                .HasDefaultValue(EnrollmentSource.AddedByTeacher)
+                .IsRequired();
 
             builder.HasOne(e => e.Course)
                 .WithMany(c => c.Enrollments)
