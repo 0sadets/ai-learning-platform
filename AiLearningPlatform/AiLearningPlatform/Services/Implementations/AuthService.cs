@@ -81,8 +81,8 @@ namespace AiLearningPlatform.Services.Implementations
             {
                 ValidateAvatar(dto.Avatar);
 
-                var extension = Path.GetExtension(
-                    dto.Avatar.FileName).ToLowerInvariant();
+                var extension =
+                    GetAvatarExtension(dto.Avatar.ContentType);
 
                 newAvatarStorageKey =
                     $"users/{user.Id}/avatar/{Guid.NewGuid()}{extension}";
@@ -239,6 +239,19 @@ namespace AiLearningPlatform.Services.Implementations
                 throw new InvalidOperationException(
                     "Дозволені формати аватара: JPG, PNG, WEBP.");
             }
+        }
+        private static string GetAvatarExtension(
+            string contentType)
+        {
+            return contentType.ToLowerInvariant() switch
+            {
+                "image/jpeg" => ".jpg",
+                "image/png" => ".png",
+                "image/webp" => ".webp",
+
+                _ => throw new InvalidOperationException(
+                    "Непідтримуваний формат аватара.")
+            };
         }
         private UserProfileDto MapProfile(
             ApplicationUser user)
