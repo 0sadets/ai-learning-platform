@@ -17,5 +17,8 @@ namespace AiLearningPlatform.Models.DTOs.User
         public string? PhoneNumber { get; set; }
 
         public DateOnly? DateOfBirth { get; set; }
+        public IFormFile? Avatar { get; set; }
+
+        public bool RemoveAvatar { get; set; } = false;
     }
 }

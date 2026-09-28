@@ -48,8 +48,9 @@ namespace AiLearningPlatform.Controllers
         }
         [Authorize]
         [HttpPut("me")]
+        [Consumes("multipart/form-data")]
         public async Task<ActionResult<UserProfileDto>> UpdateProfile(
-            [FromBody] UpdateProfileDto dto)
+            [FromForm] UpdateProfileDto dto)
         {
             var result = await _authService.UpdateProfileAsync(dto);
 

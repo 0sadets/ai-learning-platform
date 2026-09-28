@@ -18,15 +18,18 @@ namespace AiLearningPlatform.Services.Implementations
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly JwtSettings _jwtSettings;
         private readonly ICurrentUserService _currentUser;
+        private readonly IFileStorageService _fileStorageService;
 
         public AuthService(
             UserManager<ApplicationUser> userManager,
             IOptions<JwtSettings> jwtSettings,
-            ICurrentUserService currentUser)
+            ICurrentUserService currentUser,
+            IFileStorageService fileStorageService)
         {
             _userManager = userManager;
             _jwtSettings = jwtSettings.Value;
             _currentUser = currentUser;
+            _fileStorageService = fileStorageService;
         }
         public async Task<UserProfileDto> GetCurrentUserAsync()
         {
@@ -42,7 +45,7 @@ namespace AiLearningPlatform.Services.Implementations
             return MapProfile(user);
         }
         public async Task<UserProfileDto> UpdateProfileAsync(
-            UpdateProfileDto dto)
+    UpdateProfileDto dto)
         {
             var user = await _userManager.FindByIdAsync(
                 _currentUser.UserId.ToString());
@@ -54,11 +57,55 @@ namespace AiLearningPlatform.Services.Implementations
             }
 
             if (dto.DateOfBirth.HasValue &&
-                dto.DateOfBirth.Value > DateOnly.FromDateTime(DateTime.UtcNow))
+                dto.DateOfBirth.Value >
+                DateOnly.FromDateTime(DateTime.UtcNow))
             {
                 throw new InvalidOperationException(
                     "Дата народження не може бути в майбутньому.");
             }
+
+            if (dto.Avatar != null && dto.RemoveAvatar)
+            {
+                throw new InvalidOperationException(
+                    "Не можна одночасно встановити та видалити аватар.");
+            }
+
+            string? newAvatarStorageKey = null;
+            var oldAvatarStorageKey = user.AvatarStorageKey;
+
+            // =========================================
+            // UPLOAD NEW AVATAR
+            // =========================================
+
+            if (dto.Avatar != null)
+            {
+                ValidateAvatar(dto.Avatar);
+
+                var extension = Path.GetExtension(
+                    dto.Avatar.FileName).ToLowerInvariant();
+
+                newAvatarStorageKey =
+                    $"users/{user.Id}/avatar/{Guid.NewGuid()}{extension}";
+
+                await _fileStorageService.UploadAsync(
+                    dto.Avatar,
+                    newAvatarStorageKey);
+
+                user.AvatarStorageKey = newAvatarStorageKey;
+            }
+
+            // =========================================
+            // REMOVE AVATAR
+            // =========================================
+
+            if (dto.RemoveAvatar)
+            {
+                user.AvatarStorageKey = null;
+            }
+
+            // =========================================
+            // UPDATE PROFILE
+            // =========================================
 
             user.FirstName = dto.FirstName.Trim();
             user.LastName = dto.LastName.Trim();
@@ -73,11 +120,30 @@ namespace AiLearningPlatform.Services.Implementations
 
             if (!result.Succeeded)
             {
+                // Новий файл уже потрапив у R2,
+                // але БД не оновилася -> прибираємо orphan.
+                if (newAvatarStorageKey != null)
+                {
+                    await _fileStorageService.DeleteAsync(
+                        newAvatarStorageKey);
+                }
+
                 var errors = string.Join(
                     "; ",
                     result.Errors.Select(x => x.Description));
 
                 throw new InvalidOperationException(errors);
+            }
+
+            // =========================================
+            // DELETE OLD AVATAR
+            // =========================================
+
+            if (oldAvatarStorageKey != null &&
+                (newAvatarStorageKey != null || dto.RemoveAvatar))
+            {
+                await _fileStorageService.DeleteAsync(
+                    oldAvatarStorageKey);
             }
 
             return MapProfile(user);
@@ -142,7 +208,39 @@ namespace AiLearningPlatform.Services.Implementations
         }
 
         // PRIVATE HELPERS
-        private static UserProfileDto MapProfile(
+
+        private static void ValidateAvatar(IFormFile file)
+        {
+            const long maxFileSize = 5 * 1024 * 1024;
+
+            if (file.Length == 0)
+            {
+                throw new InvalidOperationException(
+                    "Файл аватара порожній.");
+            }
+
+            if (file.Length > maxFileSize)
+            {
+                throw new InvalidOperationException(
+                    "Розмір аватара не може перевищувати 5 MB.");
+            }
+
+            var allowedContentTypes = new[]
+            {
+                "image/jpeg",
+                "image/png",
+                "image/webp"
+            };
+
+            if (!allowedContentTypes.Contains(
+                    file.ContentType,
+                    StringComparer.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    "Дозволені формати аватара: JPG, PNG, WEBP.");
+            }
+        }
+        private UserProfileDto MapProfile(
             ApplicationUser user)
         {
             return new UserProfileDto
@@ -153,7 +251,14 @@ namespace AiLearningPlatform.Services.Implementations
                 Email = user.Email ?? string.Empty,
                 PhoneNumber = user.PhoneNumber,
                 DateOfBirth = user.DateOfBirth,
-                CreatedAt = user.CreatedAt
+                CreatedAt = user.CreatedAt,
+
+                AvatarUrl = string.IsNullOrWhiteSpace(
+                    user.AvatarStorageKey)
+                        ? null
+                        : _fileStorageService.GetPresignedUrl(
+                            user.AvatarStorageKey,
+                            TimeSpan.FromHours(24))
             };
         }
         private async Task<AuthResponseDto> GenerateAuthResponseAsync(
