@@ -6,6 +6,7 @@ using AiLearningPlatform.Infrastructure.Repositories.Interfaces;
 using AiLearningPlatform.Models.Domain.Entities;
 using AiLearningPlatform.Services.Implementations;
 using AiLearningPlatform.Services.Interfaces;
+using Amazon.S3;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -28,12 +29,44 @@ builder.Services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.WriteIndented = true;
 });
 
+// R2
+builder.Services.Configure<CloudflareR2Options>(
+    builder.Configuration.GetSection(
+        CloudflareR2Options.SectionName));
 
+var r2Settings = builder.Configuration
+    .GetSection(CloudflareR2Options.SectionName)
+    .Get<CloudflareR2Options>()
+    ?? throw new InvalidOperationException(
+        "Cloudflare R2 settings are not configured.");
+
+builder.Services.AddSingleton<IAmazonS3>(_ =>
+{
+    var config = new AmazonS3Config
+    {
+        ServiceURL = r2Settings.ServiceUrl,
+        ForcePathStyle = true,
+
+        RequestChecksumCalculation =
+            Amazon.Runtime.RequestChecksumCalculation.WHEN_REQUIRED,
+
+        ResponseChecksumValidation =
+            Amazon.Runtime.ResponseChecksumValidation.WHEN_REQUIRED
+    };
+
+    return new AmazonS3Client(
+        r2Settings.AccessKey,
+        r2Settings.SecretKey,
+        config);
+});
+
+
+// IDENTITY
 builder.Services
     .AddIdentity<ApplicationUser, IdentityRole<int>>()
     .AddEntityFrameworkStores<ApplicationDbContext>()
     .AddDefaultTokenProviders();
-
+// JWT
 var jwtSettings = builder.Configuration
     .GetSection("Jwt")
     .Get<JwtSettings>()
@@ -80,13 +113,13 @@ builder.Services.AddMemoryCache();
 builder.Services.AddHttpContextAccessor();
 // Generic Repository
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
-// services
+// SERVICES
 builder.Services.AddScoped<IAuthService, AuthService>();
 
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<ICourseService, CourseService>();
 builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
-
+builder.Services.AddScoped< IFileStorageService, R2FileStorageService>();
 
 
 builder.Services.AddEndpointsApiExplorer();
