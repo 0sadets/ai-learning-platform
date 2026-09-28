@@ -1,4 +1,6 @@
-﻿namespace AiLearningPlatform.Models.Domain.Entities
+﻿using AiLearningPlatform.Models.Domain.Enums;
+
+namespace AiLearningPlatform.Models.Domain.Entities
 {
     public class Enrollment
     {
@@ -9,7 +11,8 @@
         public int UserId { get; set; }
 
         public DateTime EnrolledAt { get; set; } = DateTime.UtcNow;
-
+        public EnrollmentSource Source { get; set; }
+        = EnrollmentSource.AddedByTeacher;
         public Course Course { get; set; } = null!;
 
         public ApplicationUser User { get; set; } = null!;
