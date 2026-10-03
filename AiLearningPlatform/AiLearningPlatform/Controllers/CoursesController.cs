@@ -1,4 +1,5 @@
 ﻿using AiLearningPlatform.Models.DTOs.Courses;
+using AiLearningPlatform.Services.Implementations;
 using AiLearningPlatform.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,10 +12,11 @@ namespace AiLearningPlatform.Controllers
     public class CoursesController : ControllerBase
     {
         private readonly ICourseService _courseService;
-
-        public CoursesController(ICourseService courseService)
+        private readonly ICurrentUserService _currentUserService;
+        public CoursesController(ICourseService courseService, ICurrentUserService currentUserService)
         {
             _courseService = courseService;
+            _currentUserService = currentUserService;
         }
 
         [HttpPost]
@@ -78,5 +80,32 @@ namespace AiLearningPlatform.Controllers
 
             return NoContent();
         }// test
+
+        [HttpPut("{courseId:int}/image")]
+        [Consumes("multipart/form-data")]
+        public async Task<ActionResult<CourseImageDto>> UploadImage(
+            int courseId,
+            IFormFile file)
+        {
+            var currentUserId = _currentUserService.UserId;
+
+            var result = await _courseService.UploadImageAsync(
+                courseId,
+                file,
+                currentUserId);
+
+            return Ok(result);
+        }
+        [HttpDelete("{courseId:int}/image")]
+        public async Task<IActionResult> DeleteImage(int courseId)
+        {
+            var currentUserId = _currentUserService.UserId;
+
+            await _courseService.DeleteImageAsync(
+                courseId,
+                currentUserId);
+
+            return NoContent();
+        }
     }
 }

@@ -160,6 +160,9 @@ namespace AiLearningPlatform.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<string>("ImageStorageKey")
+                        .HasColumnType("text");
+
                     b.Property<bool>("IsArchived")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

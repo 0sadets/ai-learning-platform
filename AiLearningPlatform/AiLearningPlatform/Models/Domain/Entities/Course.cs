@@ -18,6 +18,8 @@ namespace AiLearningPlatform.Models.Domain.Entities
 
         public ApplicationUser CreatedByUser { get; set; } = null!;
 
+        public string? ImageStorageKey { get; set; }
+
         public ICollection<Enrollment> Enrollments { get; set; }
             = new List<Enrollment>();
 

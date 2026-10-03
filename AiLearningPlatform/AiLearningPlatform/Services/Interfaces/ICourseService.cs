@@ -6,7 +6,7 @@ namespace AiLearningPlatform.Services.Interfaces
     {
         Task<CourseDto> CreateAsync(CreateCourseDto dto);
 
-        Task<CourseDto> GetByIdAsync(int id);
+        Task<CourseDetailsDto> GetByIdAsync(int id);
 
         Task<List<CourseDto>> GetMyCoursesAsync();
 
@@ -17,5 +17,14 @@ namespace AiLearningPlatform.Services.Interfaces
         Task RestoreAsync(int id);
 
         Task DeleteAsync(int id);
+
+        Task<CourseImageDto> UploadImageAsync(
+            int courseId,
+            IFormFile file,
+            int currentUserId);
+
+        Task DeleteImageAsync(
+            int courseId,
+            int currentUserId);
     }
 }

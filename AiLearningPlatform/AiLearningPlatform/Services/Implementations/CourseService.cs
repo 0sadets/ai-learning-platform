@@ -13,14 +13,136 @@ namespace AiLearningPlatform.Services.Implementations
         private readonly IRepository<Course> _courseRepository;
         private readonly ICurrentUserService _currentUser;
         private readonly IRepository<Enrollment> _enrollmentRepository;
+        private readonly IFileStorageService _fileStorageService;
+        private readonly IRepository<CourseMaterial> _courseMaterialRepository;
+        private readonly IRepository<Test> _testRepository;
         public CourseService(
-       IRepository<Course> courseRepository,
-       IRepository<Enrollment> enrollmentRepository,
-       ICurrentUserService currentUser)
+             IRepository<Course> courseRepository,
+             IRepository<Enrollment> enrollmentRepository,
+             IRepository<CourseMaterial> courseMaterialRepository,
+             IRepository<Test> testRepository,
+             ICurrentUserService currentUser,
+             IFileStorageService fileStorageService)
         {
             _courseRepository = courseRepository;
             _enrollmentRepository = enrollmentRepository;
+            _courseMaterialRepository = courseMaterialRepository;
+            _testRepository = testRepository;
             _currentUser = currentUser;
+            _fileStorageService = fileStorageService;
+        }
+
+        // image
+        public async Task<CourseImageDto> UploadImageAsync(
+            int courseId,
+            IFormFile file,
+            int currentUserId)
+        {
+            var course = await _courseRepository.GetByIdAsync(courseId);
+
+            if (course == null)
+                throw new KeyNotFoundException(
+                    "Курс не знайдено");
+
+            if (course.CreatedByUserId != currentUserId)
+                throw new ForbiddenException(
+                    "Ви не маєте прав для редагування цього курсу");
+
+            if (file == null || file.Length == 0)
+                throw new InvalidOperationException(
+                    "Файл не передано");
+
+            const long maxFileSize = 5 * 1024 * 1024; // 5 MB
+
+            if (file.Length > maxFileSize)
+                throw new InvalidOperationException(
+                    "Максимальний розмір зображення — 5 MB");
+
+            var allowedContentTypes = new[]
+            {
+                "image/jpeg",
+                "image/png",
+                "image/webp"
+            };
+
+            if (!allowedContentTypes.Contains(
+                    file.ContentType,
+                    StringComparer.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    "Дозволені формати зображення: JPG, PNG, WEBP");
+            }
+
+            var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+
+            var allowedExtensions = new[]
+            {
+                ".jpg",
+                ".jpeg",
+                ".png",
+                ".webp"
+            };
+
+            if (!allowedExtensions.Contains(extension))
+            {
+                throw new InvalidOperationException(
+                    "Дозволені формати зображення: JPG, PNG, WEBP");
+            }
+
+            var oldStorageKey = course.ImageStorageKey;
+
+            var storageKey =
+                $"courses/{courseId}/image/{Guid.NewGuid()}{extension}";
+
+            await _fileStorageService.UploadAsync(
+                file,
+                storageKey);
+
+            course.ImageStorageKey = storageKey;
+
+            await _courseRepository.UpdateAsync(course);
+            await _courseRepository.SaveAsync();
+
+            if (!string.IsNullOrWhiteSpace(oldStorageKey))
+            {
+                await _fileStorageService.DeleteAsync(oldStorageKey);
+            }
+
+            var imageUrl = _fileStorageService.GetPresignedUrl(
+                storageKey,
+                TimeSpan.FromMinutes(30));
+
+            return new CourseImageDto
+            {
+                ImageUrl = imageUrl
+            };
+        }
+
+        public async Task DeleteImageAsync(
+            int courseId,
+            int currentUserId)
+        {
+            var course = await _courseRepository.GetByIdAsync(courseId);
+
+            if (course == null)
+                throw new KeyNotFoundException(
+                    "Курс не знайдено");
+
+            if (course.CreatedByUserId != currentUserId)
+                throw new ForbiddenException(
+                    "Ви не маєте прав для редагування цього курсу");
+
+            if (string.IsNullOrWhiteSpace(course.ImageStorageKey))
+                return;
+
+            var storageKey = course.ImageStorageKey;
+
+            course.ImageStorageKey = null;
+
+            await _courseRepository.UpdateAsync(course);
+            await _courseRepository.SaveAsync();
+
+            await _fileStorageService.DeleteAsync(storageKey);
         }
 
         public async Task<CourseDto> CreateAsync(CreateCourseDto dto)
@@ -46,7 +168,7 @@ namespace AiLearningPlatform.Services.Implementations
             return Map(createdCourse);
         }
 
-        public async Task<CourseDto> GetByIdAsync(int id)
+        public async Task<CourseDetailsDto> GetByIdAsync(int id)
         {
             var course = await _courseRepository
                 .Query()
@@ -61,39 +183,74 @@ namespace AiLearningPlatform.Services.Implementations
 
             var userId = _currentUser.UserId;
 
-            var isOwner =
-                course.CreatedByUserId == userId;
+            var isOwner = course.CreatedByUserId == userId;
 
-            if (isOwner)
+            if (!isOwner)
             {
-                return Map(course);
+                if (course.IsArchived)
+                {
+                    throw new ForbiddenException(
+                        "У вас немає доступу до цього курсу.");
+                }
+
+                if (course.Visibility == CourseVisibility.Private)
+                {
+                    var isEnrolled =
+                        await _enrollmentRepository.ExistsAsync(x =>
+                            x.CourseId == course.Id &&
+                            x.UserId == userId);
+
+                    if (!isEnrolled)
+                    {
+                        throw new ForbiddenException(
+                            "У вас немає доступу до цього приватного курсу.");
+                    }
+                }
             }
 
-            if (course.IsArchived)
+            var studentsCount = await _enrollmentRepository
+                .Query()
+                .CountAsync(x => x.CourseId == course.Id);
+
+            var materialsCount = await _courseMaterialRepository
+                .Query()
+                .CountAsync(x => x.CourseId == course.Id);
+
+            var testsCount = await _testRepository
+                .Query()
+                .CountAsync(x => x.CourseId == course.Id);
+
+            string? imageUrl = null;
+
+            if (!string.IsNullOrWhiteSpace(course.ImageStorageKey))
             {
-                throw new ForbiddenException(
-                    "У вас немає доступу до цього курсу.");
+                imageUrl = _fileStorageService.GetPresignedUrl(
+                    course.ImageStorageKey,
+                    TimeSpan.FromMinutes(30));
             }
 
-            if (course.Visibility == CourseVisibility.Public)
+            return new CourseDetailsDto
             {
-                return Map(course);
-            }
+                Id = course.Id,
+                Title = course.Title,
+                Description = course.Description,
 
-            var isEnrolled =
-                await _enrollmentRepository.ExistsAsync(x =>
-                    x.CourseId == course.Id &&
-                    x.UserId == userId);
+                CreatedByUserId = course.CreatedByUserId,
+                CreatedByUserName = course.CreatedByUser == null
+                    ? string.Empty
+                    : $"{course.CreatedByUser.FirstName} {course.CreatedByUser.LastName}",
 
-            if (!isEnrolled)
-            {
-                throw new ForbiddenException(
-                    "У вас немає доступу до цього приватного курсу.");
-            }
+                CreatedAt = course.CreatedAt,
+                IsArchived = course.IsArchived,
+                Visibility = course.Visibility,
 
-            return Map(course);
+                ImageUrl = imageUrl,
+
+                StudentsCount = studentsCount,
+                MaterialsCount = materialsCount,
+                TestsCount = testsCount
+            };
         }
-
         public async Task<List<CourseDto>> GetMyCoursesAsync()
         {
             var userId = _currentUser.UserId;
