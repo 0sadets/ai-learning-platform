@@ -1,4 +1,5 @@
 ﻿using AiLearningPlatform.Models.Domain.Entities;
+using AiLearningPlatform.Models.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -24,6 +25,10 @@ namespace AiLearningPlatform.Infrastructure.Data.Configurations
             builder.Property(c => c.IsArchived)
                 .IsRequired()
                 .HasDefaultValue(false);
+
+            builder.Property(c => c.Visibility)
+                .IsRequired()
+                .HasDefaultValue(CourseVisibility.Private);
 
             builder.HasOne(c => c.CreatedByUser)
                 .WithMany(u => u.CreatedCourses)

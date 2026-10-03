@@ -28,11 +28,21 @@ builder.Services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
     options.JsonSerializerOptions.WriteIndented = true;
 });
+// front options
+builder.Services.Configure<FrontendOptions>(
+    builder.Configuration.GetSection("Frontend"));
+
+// email service
+builder.Services.Configure<EmailOptions>(
+    builder.Configuration.GetSection("Email"));
+
+builder.Services.AddScoped<IEmailService, EmailService>();
 
 // R2
 builder.Services.Configure<CloudflareR2Options>(
     builder.Configuration.GetSection(
         CloudflareR2Options.SectionName));
+
 
 var r2Settings = builder.Configuration
     .GetSection(CloudflareR2Options.SectionName)
@@ -120,7 +130,9 @@ builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<ICourseService, CourseService>();
 builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
 builder.Services.AddScoped< IFileStorageService, R2FileStorageService>();
-
+builder.Services.AddScoped<
+    ICourseInvitationService,
+    CourseInvitationService>();
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>

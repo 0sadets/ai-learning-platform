@@ -24,6 +24,7 @@ namespace AiLearningPlatform.Infrastructure.Data.Configurations
                 e.UserId
             })
             .IsUnique();
+
             builder.Property(e => e.Source)
                 .HasConversion<int>()
                 .HasDefaultValue(EnrollmentSource.AddedByTeacher)
