@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using AiLearningPlatform.Models.Domain.Enums;
+using System.ComponentModel.DataAnnotations;
 
 namespace AiLearningPlatform.Models.DTOs.Courses
 {
@@ -10,5 +11,7 @@ namespace AiLearningPlatform.Models.DTOs.Courses
 
         [MaxLength(2000)]
         public string? Description { get; set; }
+
+        public CourseVisibility Visibility { get; set; }
     }
 }

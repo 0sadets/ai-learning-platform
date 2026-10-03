@@ -28,65 +28,105 @@ namespace AiLearningPlatform.Services.Implementations
             _userManager = userManager;
             _currentUser = currentUser;
         }
-        public async Task EnrollUserAsync(
-            int courseId,
-            EnrollUserDto dto)
+
+        public async Task JoinPublicCourseAsync(int courseId)
         {
-            var course = await GetOwnedCourseAsync(courseId);
+            var userId = _currentUser.UserId;
+
+            var course = await _courseRepository
+                .Query()
+                .FirstOrDefaultAsync(x => x.Id == courseId);
+
+            if (course == null)
+            {
+                throw new KeyNotFoundException(
+                    "Курс не знайдено.");
+            }
 
             if (course.IsArchived)
             {
                 throw new InvalidOperationException(
-                    "Неможливо додати користувача до архівованого курсу.");
+                    "Неможливо приєднатися до архівованого курсу.");
             }
 
-            var email = dto.Email.Trim();
-
-            var user = await _userManager.FindByEmailAsync(email);
-
-            if (user == null)
+            if (course.Visibility != CourseVisibility.Public)
             {
-                throw new KeyNotFoundException(
-                    "Користувача з такою електронною поштою не знайдено.");
+                throw new ForbiddenException(
+                    "Самостійне приєднання доступне лише для публічних курсів.");
             }
 
-            if (user.Id == course.CreatedByUserId)
+            if (course.CreatedByUserId == userId)
             {
                 throw new InvalidOperationException(
-                    "Автор курсу не може бути зарахований на власний курс.");
+                    "Автор курсу не може приєднатися до власного курсу.");
             }
 
-            var alreadyEnrolled = await _enrollmentRepository
-                .ExistsAsync(x =>
+            var alreadyEnrolled =
+                await _enrollmentRepository.ExistsAsync(x =>
                     x.CourseId == courseId &&
-                    x.UserId == user.Id);
+                    x.UserId == userId);
 
             if (alreadyEnrolled)
             {
                 throw new InvalidOperationException(
-                    "Користувач уже зарахований на цей курс.");
+                    "Ви вже зараховані на цей курс.");
             }
 
             var enrollment = new Enrollment
             {
                 CourseId = courseId,
-                UserId = user.Id,
+                UserId = userId,
                 EnrolledAt = DateTime.UtcNow,
-                Source = EnrollmentSource.AddedByTeacher
+                Source = EnrollmentSource.SelfEnrolled
             };
 
             await _enrollmentRepository.AddAsync(enrollment);
             await _enrollmentRepository.SaveAsync();
-
-            // TODO:
-            // Після реалізації EmailService тут можна буде
-            // надіслати користувачу повідомлення про додавання до курсу.
-            //
-            // await _emailService.SendCourseEnrollmentEmailAsync(
-            //     user.Email!,
-            //     course.Title);
         }
 
+        public async Task LeavePublicCourseAsync(int courseId)
+        {
+            var userId = _currentUser.UserId;
+
+            var course = await _courseRepository
+                .Query()
+                .FirstOrDefaultAsync(x => x.Id == courseId);
+
+            if (course == null)
+            {
+                throw new KeyNotFoundException(
+                    "Курс не знайдено.");
+            }
+
+            if (course.Visibility != CourseVisibility.Public)
+            {
+                throw new ForbiddenException(
+                    "Самостійний вихід доступний лише для публічних курсів.");
+            }
+
+            if (course.CreatedByUserId == userId)
+            {
+                throw new InvalidOperationException(
+                    "Автор курсу не є учасником власного курсу.");
+            }
+
+            var enrollment =
+                await _enrollmentRepository
+                    .FirstOrDefaultAsync(x =>
+                        x.CourseId == courseId &&
+                        x.UserId == userId);
+
+            if (enrollment == null)
+            {
+                throw new InvalidOperationException(
+                    "Ви не зараховані на цей курс.");
+            }
+
+            _enrollmentRepository.Delete(enrollment);
+
+            await _enrollmentRepository.SaveAsync();
+        }
+      
         public async Task<List<EnrollmentDto>>
             GetCourseEnrollmentsAsync(int courseId)
         {
@@ -201,10 +241,6 @@ namespace AiLearningPlatform.Services.Implementations
                 IsArchived = course.IsArchived
             };
         }
-
-
-
-
 
     }
 }

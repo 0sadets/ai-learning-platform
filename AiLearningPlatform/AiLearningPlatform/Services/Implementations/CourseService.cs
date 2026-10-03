@@ -1,6 +1,7 @@
 ﻿using AiLearningPlatform.Exceptions;
 using AiLearningPlatform.Infrastructure.Repositories.Interfaces;
 using AiLearningPlatform.Models.Domain.Entities;
+using AiLearningPlatform.Models.Domain.Enums;
 using AiLearningPlatform.Models.DTOs.Courses;
 using AiLearningPlatform.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -11,12 +12,14 @@ namespace AiLearningPlatform.Services.Implementations
     {
         private readonly IRepository<Course> _courseRepository;
         private readonly ICurrentUserService _currentUser;
-
+        private readonly IRepository<Enrollment> _enrollmentRepository;
         public CourseService(
-            IRepository<Course> courseRepository,
-            ICurrentUserService currentUser)
+       IRepository<Course> courseRepository,
+       IRepository<Enrollment> enrollmentRepository,
+       ICurrentUserService currentUser)
         {
             _courseRepository = courseRepository;
+            _enrollmentRepository = enrollmentRepository;
             _currentUser = currentUser;
         }
 
@@ -28,7 +31,8 @@ namespace AiLearningPlatform.Services.Implementations
                 Description = dto.Description?.Trim(),
                 CreatedByUserId = _currentUser.UserId,
                 CreatedAt = DateTime.UtcNow,
-                IsArchived = false
+                IsArchived = false,
+                Visibility = dto.Visibility
             };
 
             await _courseRepository.AddAsync(course);
@@ -51,7 +55,40 @@ namespace AiLearningPlatform.Services.Implementations
 
             if (course == null)
             {
-                throw new KeyNotFoundException("Курс не знайдено.");
+                throw new KeyNotFoundException(
+                    "Курс не знайдено.");
+            }
+
+            var userId = _currentUser.UserId;
+
+            var isOwner =
+                course.CreatedByUserId == userId;
+
+            if (isOwner)
+            {
+                return Map(course);
+            }
+
+            if (course.IsArchived)
+            {
+                throw new ForbiddenException(
+                    "У вас немає доступу до цього курсу.");
+            }
+
+            if (course.Visibility == CourseVisibility.Public)
+            {
+                return Map(course);
+            }
+
+            var isEnrolled =
+                await _enrollmentRepository.ExistsAsync(x =>
+                    x.CourseId == course.Id &&
+                    x.UserId == userId);
+
+            if (!isEnrolled)
+            {
+                throw new ForbiddenException(
+                    "У вас немає доступу до цього приватного курсу.");
             }
 
             return Map(course);
@@ -83,6 +120,7 @@ namespace AiLearningPlatform.Services.Implementations
 
             course.Title = dto.Title.Trim();
             course.Description = dto.Description?.Trim();
+            course.Visibility = dto.Visibility;
 
             await _courseRepository.UpdateAsync(course);
             await _courseRepository.SaveAsync();
@@ -158,7 +196,8 @@ namespace AiLearningPlatform.Services.Implementations
                     ? string.Empty
                     : $"{course.CreatedByUser.FirstName} {course.CreatedByUser.LastName}",
                 CreatedAt = course.CreatedAt,
-                IsArchived = course.IsArchived
+                IsArchived = course.IsArchived,
+                Visibility = course.Visibility
             };
         }
     }

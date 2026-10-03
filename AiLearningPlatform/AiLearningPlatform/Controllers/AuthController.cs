@@ -1,4 +1,5 @@
 ﻿using AiLearningPlatform.Models.DTOs.Auth;
+using AiLearningPlatform.Models.DTOs.User;
 using AiLearningPlatform.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -39,16 +40,21 @@ namespace AiLearningPlatform.Controllers
 
         [Authorize]
         [HttpGet("me")]
-        public IActionResult Me()
+        public async Task<ActionResult<UserProfileDto>> Me()
         {
-            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            var email = User.FindFirst(ClaimTypes.Name)?.Value;
+            var result = await _authService.GetCurrentUserAsync();
 
-            return Ok(new
-            {
-                userId,
-                email
-            });
+            return Ok(result);
+        }
+        [Authorize]
+        [HttpPut("me")]
+        [Consumes("multipart/form-data")]
+        public async Task<ActionResult<UserProfileDto>> UpdateProfile(
+            [FromForm] UpdateProfileDto dto)
+        {
+            var result = await _authService.UpdateProfileAsync(dto);
+
+            return Ok(result);
         }
     }
 }

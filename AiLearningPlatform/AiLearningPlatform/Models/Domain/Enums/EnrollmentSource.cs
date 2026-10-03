@@ -3,6 +3,7 @@
     public enum EnrollmentSource
     {
         AddedByTeacher = 1,
-        Invitation = 2
+        Invitation = 2,
+        SelfEnrolled = 3
     }
 }

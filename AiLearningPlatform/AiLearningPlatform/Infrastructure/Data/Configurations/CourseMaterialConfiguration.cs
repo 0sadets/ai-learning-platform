@@ -13,7 +13,7 @@ namespace AiLearningPlatform.Infrastructure.Data.Configurations
 
             builder.Property(m => m.Title)
                 .IsRequired()
-                .HasMaxLength(200);
+                .HasMaxLength(300);
 
             builder.Property(m => m.Type)
                 .IsRequired();
@@ -24,8 +24,18 @@ namespace AiLearningPlatform.Infrastructure.Data.Configurations
             builder.Property(m => m.Url)
                 .HasMaxLength(2000);
 
-            builder.Property(m => m.FilePath)
-                .HasMaxLength(1000);
+            // r2
+            builder.Property(x => x.StorageKey)
+               .HasMaxLength(1000);
+
+            builder.Property(x => x.OriginalFileName)
+                .HasMaxLength(255);
+
+            builder.Property(x => x.ContentType)
+                .HasMaxLength(255);
+
+            builder.Property(x => x.FileSize);
+
 
             builder.Property(m => m.Order)
                 .IsRequired();

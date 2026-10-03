@@ -1,4 +1,6 @@
-﻿namespace AiLearningPlatform.Models.Domain.Entities
+﻿using AiLearningPlatform.Models.Domain.Enums;
+
+namespace AiLearningPlatform.Models.Domain.Entities
 {
     public class Course
     {
@@ -24,7 +26,11 @@
         public ICollection<Test> Tests { get; set; }
             = new List<Test>();
 
+        public CourseVisibility Visibility { get; set; }
+            = CourseVisibility.Private;
 
+        public ICollection<CourseInvitation> Invitations { get; set; }
+             = new List<CourseInvitation>();
 
 
     }

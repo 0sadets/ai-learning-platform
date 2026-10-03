@@ -1,4 +1,6 @@
-﻿namespace AiLearningPlatform.Models.DTOs.Courses
+﻿using AiLearningPlatform.Models.Domain.Enums;
+
+namespace AiLearningPlatform.Models.DTOs.Courses
 {
     public class CourseDto
     {
@@ -15,5 +17,7 @@
         public DateTime CreatedAt { get; set; }
 
         public bool IsArchived { get; set; }
+
+        public CourseVisibility Visibility { get; set; }
     }
 }

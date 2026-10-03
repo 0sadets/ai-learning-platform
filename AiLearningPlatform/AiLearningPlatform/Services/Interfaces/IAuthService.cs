@@ -1,4 +1,5 @@
 ﻿using AiLearningPlatform.Models.DTOs.Auth;
+using AiLearningPlatform.Models.DTOs.User;
 
 namespace AiLearningPlatform.Services.Interfaces
 {
@@ -7,5 +8,10 @@ namespace AiLearningPlatform.Services.Interfaces
         Task<AuthResponseDto> RegisterAsync(RegisterDto dto);
 
         Task<AuthResponseDto> LoginAsync(LoginDto dto);
+
+        Task<UserProfileDto> GetCurrentUserAsync();
+
+        Task<UserProfileDto> UpdateProfileAsync(
+            UpdateProfileDto dto);
     }
 }

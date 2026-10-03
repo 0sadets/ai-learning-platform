@@ -18,16 +18,8 @@ namespace AiLearningPlatform.Controllers
             _enrollmentService = enrollmentService;
         }
 
-        [HttpPost("api/courses/{courseId:int}/enrollments")]
-        public async Task<IActionResult> EnrollUser(
-            int courseId,
-            [FromBody] EnrollUserDto dto)
-        {
-            await _enrollmentService.EnrollUserAsync(courseId, dto);
 
-            return NoContent();
-        }
-
+        //автор бачить учасників
         [HttpGet("api/courses/{courseId:int}/enrollments")]
         public async Task<ActionResult<List<EnrollmentDto>>>
             GetCourseEnrollments(int courseId)
@@ -37,7 +29,7 @@ namespace AiLearningPlatform.Controllers
 
             return Ok(result);
         }
-
+        // автор видаляє учасника
         [HttpDelete(
             "api/courses/{courseId:int}/enrollments/{userId:int}")]
         public async Task<IActionResult> RemoveEnrollment(
@@ -49,7 +41,7 @@ namespace AiLearningPlatform.Controllers
 
             return NoContent();
         }
-
+        // студент бачить свої курси
         [HttpGet("api/enrollments/my-courses")]
         public async Task<ActionResult<List<CourseDto>>>
             GetMyEnrolledCourses()
@@ -58,6 +50,26 @@ namespace AiLearningPlatform.Controllers
                 .GetMyEnrolledCoursesAsync();
 
             return Ok(result);
+        }
+        //самостійний вступ у Public
+        [HttpPost("api/courses/{courseId:int}/join")]
+        public async Task<IActionResult> JoinPublicCourse(
+    int courseId)
+        {
+            await _enrollmentService
+                .JoinPublicCourseAsync(courseId);
+
+            return NoContent();
+        }
+        //самостійний вихід із Public
+        [HttpPost("api/courses/{courseId:int}/leave")]
+        public async Task<IActionResult> LeavePublicCourse(
+            int courseId)
+        {
+            await _enrollmentService
+                .LeavePublicCourseAsync(courseId);
+
+            return NoContent();
         }
     }
 }
