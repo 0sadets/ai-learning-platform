@@ -16,13 +16,15 @@ namespace AiLearningPlatform.Services.Implementations
         private readonly IFileStorageService _fileStorageService;
         private readonly IRepository<CourseMaterial> _courseMaterialRepository;
         private readonly IRepository<Test> _testRepository;
+        private readonly ICourseAccessService _courseAccess;
         public CourseService(
              IRepository<Course> courseRepository,
              IRepository<Enrollment> enrollmentRepository,
              IRepository<CourseMaterial> courseMaterialRepository,
              IRepository<Test> testRepository,
              ICurrentUserService currentUser,
-             IFileStorageService fileStorageService)
+             IFileStorageService fileStorageService,
+             ICourseAccessService courseAccess)
         {
             _courseRepository = courseRepository;
             _enrollmentRepository = enrollmentRepository;
@@ -30,6 +32,7 @@ namespace AiLearningPlatform.Services.Implementations
             _testRepository = testRepository;
             _currentUser = currentUser;
             _fileStorageService = fileStorageService;
+            _courseAccess = courseAccess;
         }
 
         // image
@@ -170,43 +173,12 @@ namespace AiLearningPlatform.Services.Implementations
 
         public async Task<CourseDetailsDto> GetByIdAsync(int id)
         {
+            await _courseAccess.GetForReadAsync(id);
+
             var course = await _courseRepository
                 .Query()
                 .Include(x => x.CreatedByUser)
-                .FirstOrDefaultAsync(x => x.Id == id);
-
-            if (course == null)
-            {
-                throw new KeyNotFoundException(
-                    "Курс не знайдено.");
-            }
-
-            var userId = _currentUser.UserId;
-
-            var isOwner = course.CreatedByUserId == userId;
-
-            if (!isOwner)
-            {
-                if (course.IsArchived)
-                {
-                    throw new ForbiddenException(
-                        "У вас немає доступу до цього курсу.");
-                }
-
-                if (course.Visibility == CourseVisibility.Private)
-                {
-                    var isEnrolled =
-                        await _enrollmentRepository.ExistsAsync(x =>
-                            x.CourseId == course.Id &&
-                            x.UserId == userId);
-
-                    if (!isEnrolled)
-                    {
-                        throw new ForbiddenException(
-                            "У вас немає доступу до цього приватного курсу.");
-                    }
-                }
-            }
+                .FirstAsync(x => x.Id == id);
 
             var studentsCount = await _enrollmentRepository
                 .Query()
@@ -251,6 +223,7 @@ namespace AiLearningPlatform.Services.Implementations
                 TestsCount = testsCount
             };
         }
+
         public async Task<List<CourseDto>> GetMyCoursesAsync()
         {
             var userId = _currentUser.UserId;
@@ -273,7 +246,7 @@ namespace AiLearningPlatform.Services.Implementations
             int id,
             UpdateCourseDto dto)
         {
-            var course = await GetOwnedCourseAsync(id);
+            var course = await _courseAccess.GetOwnedAsync(id);
 
             course.Title = dto.Title.Trim();
             course.Description = dto.Description?.Trim();
@@ -292,7 +265,7 @@ namespace AiLearningPlatform.Services.Implementations
 
         public async Task ArchiveAsync(int id)
         {
-            var course = await GetOwnedCourseAsync(id);
+            var course = await _courseAccess.GetOwnedAsync(id);
 
             course.IsArchived = true;
 
@@ -302,7 +275,7 @@ namespace AiLearningPlatform.Services.Implementations
 
         public async Task RestoreAsync(int id)
         {
-            var course = await GetOwnedCourseAsync(id);
+            var course = await _courseAccess.GetOwnedAsync(id);
 
             course.IsArchived = false;
 
@@ -312,35 +285,14 @@ namespace AiLearningPlatform.Services.Implementations
 
         public async Task DeleteAsync(int id)
         {
-            var course = await GetOwnedCourseAsync(id);
+            var course = await _courseAccess.GetOwnedAsync(id);
 
             _courseRepository.Delete(course);
 
             await _courseRepository.SaveAsync();
         }
 
-        private async Task<Course> GetOwnedCourseAsync(int id)
-        {
-            var userId = _currentUser.UserId;
-
-            var course = await _courseRepository
-                .Query()
-                .FirstOrDefaultAsync(x => x.Id == id);
-
-            if (course == null)
-            {
-                throw new KeyNotFoundException("Курс не знайдено.");
-            }
-
-            if (course.CreatedByUserId != userId)
-            {
-                throw new ForbiddenException(
-                    "У вас немає доступу до редагування цього курсу.");
-            }
-
-            return course;
-        }
-
+      
         private static CourseDto Map(Course course)
         {
             return new CourseDto

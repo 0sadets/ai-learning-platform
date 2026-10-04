@@ -133,6 +133,12 @@ builder.Services.AddScoped< IFileStorageService, R2FileStorageService>();
 builder.Services.AddScoped<
     ICourseInvitationService,
     CourseInvitationService>();
+builder.Services.AddScoped<ICourseMaterialService, CourseMaterialService>();
+builder.Services.AddScoped<
+    ICourseAccessService,
+    CourseAccessService>();
+
+
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
