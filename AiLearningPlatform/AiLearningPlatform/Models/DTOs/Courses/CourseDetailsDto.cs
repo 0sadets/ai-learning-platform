@@ -22,5 +22,8 @@ namespace AiLearningPlatform.Models.DTOs.Courses
         public int StudentsCount { get; set; }
         public int MaterialsCount { get; set; }
         public int TestsCount { get; set; }
+        public bool IsEnrolled { get; set; }
+
+        public bool IsOwner { get; set; }
     }
 }
