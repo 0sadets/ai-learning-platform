@@ -223,7 +223,32 @@ namespace AiLearningPlatform.Services.Implementations
                 TestsCount = testsCount
             };
         }
+        public async Task<List<CourseDto>> GetPublicCoursesAsync()
+        {
+            var courses = await _courseRepository
+                .Query()
+                .Include(x => x.CreatedByUser)
+                .OrderByDescending(x => x.CreatedAt)
+                .ToListAsync();
 
+            var result = new List<CourseDto>();
+
+            foreach (var course in courses)
+            {
+                var dto = Map(course);
+
+                if (!string.IsNullOrWhiteSpace(course.ImageStorageKey))
+                {
+                    dto.ImageUrl = _fileStorageService.GetPresignedUrl(
+                        course.ImageStorageKey,
+                        TimeSpan.FromMinutes(30));
+                }
+
+                result.Add(dto);
+            }
+
+            return result;
+        }
         public async Task<List<CourseDto>> GetMyCoursesAsync()
         {
             var userId = _currentUser.UserId;

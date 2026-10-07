@@ -18,6 +18,8 @@ namespace AiLearningPlatform.Services.Interfaces
 
         Task DeleteAsync(int id);
 
+        Task<List<CourseDto>> GetPublicCoursesAsync();
+
         Task<CourseImageDto> UploadImageAsync(
             int courseId,
             IFormFile file,
