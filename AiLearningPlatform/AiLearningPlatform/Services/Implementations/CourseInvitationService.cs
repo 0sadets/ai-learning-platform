@@ -166,11 +166,11 @@ namespace AiLearningPlatform.Services.Implementations
             var inviterName =
                 $"{currentUser.FirstName} {currentUser.LastName}";
 
-            await _emailService.SendCourseInvitationAsync(
-                invitation.Email,
-                course.Title,
-                inviterName,
-                invitationUrl);
+            //await _emailService.SendCourseInvitationAsync(
+            //    invitation.Email,
+            //    course.Title,
+            //    inviterName,
+            //    invitationUrl);
 
             return new CourseInvitationDto
             {
