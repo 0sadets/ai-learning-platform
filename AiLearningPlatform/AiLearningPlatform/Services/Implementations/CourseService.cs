@@ -148,13 +148,16 @@ namespace AiLearningPlatform.Services.Implementations
             await _fileStorageService.DeleteAsync(storageKey);
         }
 
-        public async Task<CourseDto> CreateAsync(CreateCourseDto dto)
+        public async Task<CourseDto> CreateAsync(
+      CreateCourseDto dto)
         {
+            var userId = _currentUser.UserId;
+
             var course = new Course
             {
                 Title = dto.Title.Trim(),
                 Description = dto.Description?.Trim(),
-                CreatedByUserId = _currentUser.UserId,
+                CreatedByUserId = userId,
                 CreatedAt = DateTime.UtcNow,
                 IsArchived = false,
                 Visibility = dto.Visibility
@@ -168,9 +171,11 @@ namespace AiLearningPlatform.Services.Implementations
                 .Include(x => x.CreatedByUser)
                 .FirstAsync(x => x.Id == course.Id);
 
-            return Map(createdCourse);
+            return Map(
+                createdCourse,
+                userId,
+                isEnrolled: false);
         }
-
         public async Task<CourseDetailsDto> GetByIdAsync(int id)
         {
             await _courseAccess.GetForReadAsync(id);
@@ -251,29 +256,13 @@ namespace AiLearningPlatform.Services.Implementations
             var enrolledCourseIdsSet =
                 enrolledCourseIds.ToHashSet();
 
-            var result = new List<CourseDto>();
-
-            foreach (var course in courses)
-            {
-                var dto = Map(course);
-
-                dto.IsEnrolled =
-                    enrolledCourseIdsSet.Contains(course.Id);
-                dto.IsOwner =
-                    course.CreatedByUserId == userId;
-
-                if (!string.IsNullOrWhiteSpace(course.ImageStorageKey))
-                {
-                    dto.ImageUrl =
-                        _fileStorageService.GetPresignedUrl(
-                            course.ImageStorageKey,
-                            TimeSpan.FromMinutes(30));
-                }
-
-                result.Add(dto);
-            }
-
-            return result;
+            return courses
+                .Select(course =>
+                    Map(
+                        course,
+                        userId,
+                        enrolledCourseIdsSet.Contains(course.Id)))
+                .ToList();
         }
         public async Task<List<CourseDto>> GetMyCoursesAsync()
         {
@@ -288,29 +277,35 @@ namespace AiLearningPlatform.Services.Implementations
                 .OrderByDescending(x => x.CreatedAt)
                 .ToListAsync();
 
-            var result = new List<CourseDto>();
+            var courseIds = courses
+                .Select(x => x.Id)
+                .ToList();
 
-            foreach (var course in courses)
-            {
-                var dto = Map(course);
+            var enrolledCourseIds = await _enrollmentRepository
+                .Query()
+                .Where(x =>
+                    x.UserId == userId &&
+                    courseIds.Contains(x.CourseId))
+                .Select(x => x.CourseId)
+                .ToListAsync();
 
-                if (!string.IsNullOrWhiteSpace(course.ImageStorageKey))
-                {
-                    dto.ImageUrl = _fileStorageService.GetPresignedUrl(
-                        course.ImageStorageKey,
-                        TimeSpan.FromMinutes(30));
-                }
+            var enrolledCourseIdsSet =
+                enrolledCourseIds.ToHashSet();
 
-                result.Add(dto);
-            }
-
-            return result;
+            return courses
+                .Select(course =>
+                    Map(
+                        course,
+                        userId,
+                        enrolledCourseIdsSet.Contains(course.Id)))
+                .ToList();
         }
-
         public async Task<CourseDto> UpdateAsync(
-            int id,
-            UpdateCourseDto dto)
+      int id,
+      UpdateCourseDto dto)
         {
+            var userId = _currentUser.UserId;
+
             var course = await _courseAccess.GetOwnedAsync(id);
 
             course.Title = dto.Title.Trim();
@@ -321,13 +316,20 @@ namespace AiLearningPlatform.Services.Implementations
             await _courseRepository.SaveAsync();
 
             var updatedCourse = await _courseRepository
-               .Query()
-               .Include(x => x.CreatedByUser)
-               .FirstAsync(x => x.Id == course.Id);
+                .Query()
+                .Include(x => x.CreatedByUser)
+                .FirstAsync(x => x.Id == course.Id);
 
-            return Map(updatedCourse);
+            var isEnrolled =
+                await _enrollmentRepository.ExistsAsync(x =>
+                    x.CourseId == course.Id &&
+                    x.UserId == userId);
+
+            return Map(
+                updatedCourse,
+                userId,
+                isEnrolled);
         }
-
         public async Task ArchiveAsync(int id)
         {
             var course = await _courseAccess.GetOwnedAsync(id);
@@ -357,21 +359,42 @@ namespace AiLearningPlatform.Services.Implementations
             await _courseRepository.SaveAsync();
         }
 
-      
-        private static CourseDto Map(Course course)
+
+        private CourseDto Map(
+            Course course,
+            int userId,
+            bool isEnrolled)
         {
+            string? imageUrl = null;
+
+            if (!string.IsNullOrWhiteSpace(course.ImageStorageKey))
+            {
+                imageUrl = _fileStorageService.GetPresignedUrl(
+                    course.ImageStorageKey,
+                    TimeSpan.FromMinutes(30));
+            }
+
             return new CourseDto
             {
                 Id = course.Id,
                 Title = course.Title,
                 Description = course.Description,
+
                 CreatedByUserId = course.CreatedByUserId,
+
                 CreatedByUserName = course.CreatedByUser == null
                     ? string.Empty
                     : $"{course.CreatedByUser.FirstName} {course.CreatedByUser.LastName}",
+
                 CreatedAt = course.CreatedAt,
                 IsArchived = course.IsArchived,
-                Visibility = course.Visibility
+                Visibility = course.Visibility,
+
+                ImageUrl = imageUrl,
+
+                IsEnrolled = isEnrolled,
+
+                IsOwner = course.CreatedByUserId == userId
             };
         }
     }
