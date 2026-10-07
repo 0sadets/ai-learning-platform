@@ -229,6 +229,7 @@ namespace AiLearningPlatform.Services.Implementations
                 .Query()
                 .Include(x => x.CreatedByUser)
                 .OrderByDescending(x => x.CreatedAt)
+                .Where(x=> x.Visibility == CourseVisibility.Public)
                 .ToListAsync();
 
             var result = new List<CourseDto>();
