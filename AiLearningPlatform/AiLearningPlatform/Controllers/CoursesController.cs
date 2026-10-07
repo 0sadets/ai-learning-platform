@@ -38,6 +38,13 @@ namespace AiLearningPlatform.Controllers
 
             return Ok(result);
         }
+        [HttpGet("all-public")]
+        public async Task<ActionResult<List<CourseDto>>> GetPublicAsync()
+        {
+            var result = await _courseService.GetPublicCoursesAsync();
+
+            return Ok(result);
+        }
 
         [HttpGet("my")]
         public async Task<ActionResult<List<CourseDto>>> GetMyCourses()
