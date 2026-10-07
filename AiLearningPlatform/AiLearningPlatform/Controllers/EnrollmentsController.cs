@@ -42,6 +42,7 @@ namespace AiLearningPlatform.Controllers
             return NoContent();
         }
         // студент бачить свої курси
+        //Повертає всі курси, учасником яких є поточний користувач.
         [HttpGet("api/enrollments/my-courses")]
         public async Task<ActionResult<List<CourseDto>>>
             GetMyEnrolledCourses()
