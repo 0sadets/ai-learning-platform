@@ -178,6 +178,8 @@ namespace AiLearningPlatform.Services.Implementations
         }
         public async Task<CourseDetailsDto> GetByIdAsync(int id)
         {
+            var userId = _currentUser.UserId;
+
             await _courseAccess.GetForReadAsync(id);
 
             var course = await _courseRepository
@@ -196,6 +198,14 @@ namespace AiLearningPlatform.Services.Implementations
             var testsCount = await _testRepository
                 .Query()
                 .CountAsync(x => x.CourseId == course.Id);
+
+            var isEnrolled = await _enrollmentRepository
+                .ExistsAsync(x =>
+                    x.CourseId == course.Id &&
+                    x.UserId == userId);
+
+            var isOwner =
+                course.CreatedByUserId == userId;
 
             string? imageUrl = null;
 
@@ -222,6 +232,9 @@ namespace AiLearningPlatform.Services.Implementations
                 Visibility = course.Visibility,
 
                 ImageUrl = imageUrl,
+
+                IsEnrolled = isEnrolled,
+                IsOwner = isOwner,
 
                 StudentsCount = studentsCount,
                 MaterialsCount = materialsCount,
