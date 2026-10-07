@@ -225,12 +225,31 @@ namespace AiLearningPlatform.Services.Implementations
         }
         public async Task<List<CourseDto>> GetPublicCoursesAsync()
         {
+            var userId = _currentUser.UserId;
+
             var courses = await _courseRepository
                 .Query()
                 .Include(x => x.CreatedByUser)
+                .Where(x =>
+                    x.Visibility == CourseVisibility.Public &&
+                    !x.IsArchived)
                 .OrderByDescending(x => x.CreatedAt)
-                .Where(x=> x.Visibility == CourseVisibility.Public)
                 .ToListAsync();
+
+            var courseIds = courses
+                .Select(x => x.Id)
+                .ToList();
+
+            var enrolledCourseIds = await _enrollmentRepository
+                .Query()
+                .Where(x =>
+                    x.UserId == userId &&
+                    courseIds.Contains(x.CourseId))
+                .Select(x => x.CourseId)
+                .ToListAsync();
+
+            var enrolledCourseIdsSet =
+                enrolledCourseIds.ToHashSet();
 
             var result = new List<CourseDto>();
 
@@ -238,11 +257,17 @@ namespace AiLearningPlatform.Services.Implementations
             {
                 var dto = Map(course);
 
+                dto.IsEnrolled =
+                    enrolledCourseIdsSet.Contains(course.Id);
+                dto.IsOwner =
+                    course.CreatedByUserId == userId;
+
                 if (!string.IsNullOrWhiteSpace(course.ImageStorageKey))
                 {
-                    dto.ImageUrl = _fileStorageService.GetPresignedUrl(
-                        course.ImageStorageKey,
-                        TimeSpan.FromMinutes(30));
+                    dto.ImageUrl =
+                        _fileStorageService.GetPresignedUrl(
+                            course.ImageStorageKey,
+                            TimeSpan.FromMinutes(30));
                 }
 
                 result.Add(dto);
