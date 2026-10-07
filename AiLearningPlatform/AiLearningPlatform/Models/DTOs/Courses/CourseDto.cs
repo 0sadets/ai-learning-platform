@@ -20,5 +20,7 @@ namespace AiLearningPlatform.Models.DTOs.Courses
 
         public CourseVisibility Visibility { get; set; }
         public string? ImageUrl { get; set; }
+        public bool IsEnrolled { get; set; }
+        public bool IsOwner { get; set; }
     }
 }
