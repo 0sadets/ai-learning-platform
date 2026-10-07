@@ -19,5 +19,6 @@ namespace AiLearningPlatform.Models.DTOs.Courses
         public bool IsArchived { get; set; }
 
         public CourseVisibility Visibility { get; set; }
+        public string? ImageUrl { get; set; }
     }
 }

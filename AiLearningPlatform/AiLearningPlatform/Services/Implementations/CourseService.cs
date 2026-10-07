@@ -237,9 +237,23 @@ namespace AiLearningPlatform.Services.Implementations
                 .OrderByDescending(x => x.CreatedAt)
                 .ToListAsync();
 
-            return courses
-                .Select(Map)
-                .ToList();
+            var result = new List<CourseDto>();
+
+            foreach (var course in courses)
+            {
+                var dto = Map(course);
+
+                if (!string.IsNullOrWhiteSpace(course.ImageStorageKey))
+                {
+                    dto.ImageUrl = _fileStorageService.GetPresignedUrl(
+                        course.ImageStorageKey,
+                        TimeSpan.FromMinutes(30));
+                }
+
+                result.Add(dto);
+            }
+
+            return result;
         }
 
         public async Task<CourseDto> UpdateAsync(
