@@ -22,6 +22,44 @@ namespace AiLearningPlatform.Services.Implementations
             _enrollmentRepository = enrollmentRepository;
             _currentUser = currentUser;
         }
+        public async Task<Course> GetForContentReadAsync(int courseId)
+        {
+            var course = await _courseRepository
+                .Query()
+                .FirstOrDefaultAsync(x => x.Id == courseId);
+
+            if (course == null)
+            {
+                throw new KeyNotFoundException(
+                    "Курс не знайдено.");
+            }
+
+            var userId = _currentUser.UserId;
+
+            if (course.CreatedByUserId == userId)
+            {
+                return course;
+            }
+
+            if (course.IsArchived)
+            {
+                throw new ForbiddenException(
+                    "У вас немає доступу до матеріалів цього курсу.");
+            }
+
+            var isEnrolled =
+                await _enrollmentRepository.ExistsAsync(x =>
+                    x.CourseId == courseId &&
+                    x.UserId == userId);
+
+            if (!isEnrolled)
+            {
+                throw new ForbiddenException(
+                    "Матеріали доступні лише учасникам курсу.");
+            }
+
+            return course;
+        }
 
         public async Task<Course> GetOwnedAsync(int courseId)
         {
