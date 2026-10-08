@@ -59,7 +59,7 @@ namespace AiLearningPlatform.Services.Implementations
         public async Task<List<CourseMaterialDto>> GetByCourseIdAsync(
             int courseId)
         {
-            await _courseAccess.GetForReadAsync(courseId);
+            await _courseAccess.GetForContentReadAsync(courseId);
 
             var materials = await _materialRepository
                 .Query()
