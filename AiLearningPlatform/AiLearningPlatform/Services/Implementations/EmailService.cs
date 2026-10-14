@@ -1,20 +1,26 @@
-﻿using AiLearningPlatform.Infrastructure.Options;
+﻿
+using AiLearningPlatform.Infrastructure.Options;
 using AiLearningPlatform.Services.Interfaces;
-using MailKit.Net.Smtp;
-using MailKit.Security;
 using Microsoft.Extensions.Options;
-using MimeKit;
+using System.Net;
+using System.Net.Http.Json;
 
 namespace AiLearningPlatform.Services.Implementations
 {
     public class EmailService : IEmailService
     {
+        private readonly HttpClient _httpClient;
         private readonly EmailOptions _options;
+        private readonly ILogger<EmailService> _logger;
 
         public EmailService(
-            IOptions<EmailOptions> options)
+            HttpClient httpClient,
+            IOptions<EmailOptions> options,
+            ILogger<EmailService> logger)
         {
+            _httpClient = httpClient;
             _options = options.Value;
+            _logger = logger;
         }
 
         public async Task SendCourseInvitationAsync(
@@ -23,58 +29,71 @@ namespace AiLearningPlatform.Services.Implementations
             string inviterName,
             string invitationUrl)
         {
-            var message = new MimeMessage();
+            var safeCourseTitle = WebUtility.HtmlEncode(courseTitle);
+            var safeInviterName = WebUtility.HtmlEncode(inviterName);
+            var safeUrl = WebUtility.HtmlEncode(invitationUrl);
 
-            message.From.Add(
-                new MailboxAddress(
-                    _options.FromName,
-                    _options.FromEmail));
+            var html = $"""
+                <h2>Вас запросили на курс</h2>
 
-            message.To.Add(
-                MailboxAddress.Parse(email));
+                <p>
+                    {safeInviterName} запрошує вас приєднатися
+                    до курсу <strong>{safeCourseTitle}</strong>.
+                </p>
 
-            message.Subject =
-                $"Запрошення на курс «{courseTitle}»";
+                <p>
+                    <a href="{safeUrl}">
+                        Переглянути запрошення
+                    </a>
+                </p>
 
-            var bodyBuilder = new BodyBuilder
+                <p>
+                    Якщо ви не очікували цього запрошення,
+                    просто проігноруйте цей лист.
+                </p>
+                """;
+
+            var requestBody = new
             {
-                HtmlBody = $"""
-                    <h2>Вас запросили на курс</h2>
-
-                    <p>
-                        {inviterName} запрошує вас приєднатися
-                        до курсу <strong>{courseTitle}</strong>.
-                    </p>
-
-                    <p>
-                        <a href="{invitationUrl}">
-                            Переглянути запрошення
-                        </a>
-                    </p>
-
-                    <p>
-                        Якщо ви не очікували цього запрошення,
-                        просто проігноруйте цей лист.
-                    </p>
-                    """
+                sender = new
+                {
+                    name = _options.FromName,
+                    email = _options.FromEmail
+                },
+                to = new[]
+                {
+                    new { email }
+                },
+                subject = $"Запрошення на курс «{courseTitle}»",
+                htmlContent = html
             };
 
-            message.Body = bodyBuilder.ToMessageBody();
+            using var request = new HttpRequestMessage(
+                HttpMethod.Post,
+                "https://api.brevo.com/v3/smtp/email");
 
-            using var client = new SmtpClient();
+            request.Headers.Add("api-key", _options.ApiKey);
 
-            await client.ConnectAsync(
-                _options.Host,
-                _options.Port,
-                SecureSocketOptions.StartTls);
+            request.Content = JsonContent.Create(requestBody);
 
-            await client.AuthenticateAsync(
-                _options.Username,
-                _options.Password);
+            using var response = await _httpClient.SendAsync(request);
 
-            await client.SendAsync(message);
+            if (!response.IsSuccessStatusCode)
+            {
+                var error = await response.Content.ReadAsStringAsync();
 
-            await client.DisconnectAsync(true);
+                _logger.LogError(
+                    "Brevo email sending failed. StatusCode: {StatusCode}, Response: {Response}",
+                    response.StatusCode,
+                    error);
+
+                throw new InvalidOperationException(
+                    "Не вдалося надіслати email-запрошення.");
+            }
+
+            _logger.LogInformation(
+                "Course invitation email accepted by Brevo for {Email}",
+                email);
         }
     }
 }

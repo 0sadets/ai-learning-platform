@@ -36,7 +36,7 @@ builder.Services.Configure<FrontendOptions>(
 builder.Services.Configure<EmailOptions>(
     builder.Configuration.GetSection("Email"));
 
-builder.Services.AddScoped<IEmailService, EmailService>();
+builder.Services.AddHttpClient<IEmailService, EmailService>();
 
 // R2
 builder.Services.Configure<CloudflareR2Options>(
