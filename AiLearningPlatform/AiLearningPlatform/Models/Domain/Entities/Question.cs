@@ -11,6 +11,7 @@ namespace AiLearningPlatform.Models.Domain.Entities
         public string Text { get; set; } = null!;
 
         public QuestionType Type { get; set; }
+        public int Points { get; set; } = 1;
 
         public int Order { get; set; }
 

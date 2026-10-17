@@ -1,0 +1,22 @@
+﻿using AiLearningPlatform.Models.Domain.Entities;
+using AiLearningPlatform.Models.Domain.Enums;
+
+namespace AiLearningPlatform.Models.DTOs.TestQuestions
+{
+    public class QuestionDto
+    {
+        public int Id { get; set; }
+        public int TestId { get; set; }
+
+        public string Text { get; set; } = null!;
+
+        public QuestionType Type { get; set; }
+
+        public int Points { get; set; }
+
+        public int Order { get; set; }
+
+        public List<AnswerOptionDto> AnswerOptions
+        { get; set; } = new();
+    }
+}

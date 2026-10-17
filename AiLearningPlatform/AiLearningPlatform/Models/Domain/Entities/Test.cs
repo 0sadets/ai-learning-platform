@@ -11,8 +11,12 @@
         public string? Description { get; set; }
 
         public bool IsPublished { get; set; }
+        public int? MaxAttempts { get; set; }
+        public DateTime? Deadline { get; set; }
 
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime? UpdatedAt { get; set; }
+        public bool IsArchived { get; set; }
 
         public Course Course { get; set; } = null!;
 

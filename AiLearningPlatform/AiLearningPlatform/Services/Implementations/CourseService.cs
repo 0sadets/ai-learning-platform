@@ -149,7 +149,7 @@ namespace AiLearningPlatform.Services.Implementations
         }
 
         public async Task<CourseDto> CreateAsync(
-      CreateCourseDto dto)
+            CreateCourseDto dto)
         {
             var userId = _currentUser.UserId;
 
@@ -314,8 +314,8 @@ namespace AiLearningPlatform.Services.Implementations
                 .ToList();
         }
         public async Task<CourseDto> UpdateAsync(
-      int id,
-      UpdateCourseDto dto)
+            int id,
+            UpdateCourseDto dto)
         {
             var userId = _currentUser.UserId;
 
@@ -367,11 +367,28 @@ namespace AiLearningPlatform.Services.Implementations
         {
             var course = await _courseAccess.GetOwnedAsync(id);
 
+            var hasProtectedTests = await _testRepository
+                .Query()
+                .AsNoTracking()
+                .AnyAsync(x =>
+                    x.CourseId == id &&
+                    (
+                        x.IsPublished ||
+                        x.Attempts.Any()
+                    ));
+
+            if (hasProtectedTests)
+            {
+                throw new InvalidOperationException(
+                    "Неможливо видалити курс, оскільки він містить " +
+                    "опубліковані тести або історію проходжень студентів. " +
+                    "Ви можете архівувати цей курс.");
+            }
+
             _courseRepository.Delete(course);
 
             await _courseRepository.SaveAsync();
         }
-
 
         private CourseDto Map(
             Course course,
