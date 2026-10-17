@@ -1,0 +1,121 @@
+﻿using AiLearningPlatform.Models.DTOs.Tests;
+using AiLearningPlatform.Services.Interfaces;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
+
+namespace AiLearningPlatform.Controllers
+{
+    [ApiController]
+    [Authorize]
+    [Route("api/tests")]
+    public class TestController : ControllerBase
+    {
+        private readonly ITestService _testService;
+        private readonly ICurrentUserService _currentUserService;
+
+        public TestController(ITestService testService, ICurrentUserService currentUserService)
+        {
+            _testService = testService;
+            _currentUserService = currentUserService;
+        }
+
+        //private int GetCurrentUserId()
+        //{
+        //    var userId = User.FindFirstValue(
+        //        ClaimTypes.NameIdentifier);
+
+        //    if (!int.TryParse(userId, out var id))
+        //        throw new UnauthorizedAccessException(
+        //            "Не вдалося визначити користувача");
+
+        //    return id;
+        //}
+
+        [HttpPost("~/api/courses/{courseId:int}/tests")]
+        public async Task<IActionResult> Create(
+            int courseId,
+            [FromBody] CreateTestDto dto)
+        {
+            var result = await _testService.CreateAsync(
+                courseId,
+                dto,
+               _currentUserService.UserId );
+
+            return CreatedAtAction(
+                nameof(GetById),
+                new { id = result.Id },
+                result);
+        }
+
+        [HttpGet("~/api/courses/{courseId:int}/tests")]
+        public async Task<IActionResult> GetByCourse(
+            int courseId)
+        {
+            var result = await _testService.GetByCourseAsync(
+                courseId,
+                _currentUserService.UserId);
+
+            return Ok(result);
+        }
+
+        [HttpGet("{id:int}")]
+        public async Task<IActionResult> GetById(int id)
+        {
+            var result = await _testService.GetByIdAsync(
+                id,
+                 _currentUserService.UserId);
+
+            return Ok(result);
+        }
+
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> Update(
+            int id,
+            [FromBody] UpdateTestDto dto)
+        {
+            var result = await _testService.UpdateAsync(
+                id,
+                dto,
+                _currentUserService.UserId);
+
+            return Ok(result);
+        }
+
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            await _testService.DeleteAsync(
+                id,
+                _currentUserService.UserId);
+
+            return NoContent();
+        }
+
+        [HttpPatch("{id:int}/publish")]
+        public async Task<IActionResult> Publish(int id)
+        {
+            await _testService.PublishAsync(
+                id,
+                _currentUserService.UserId);    
+
+            return Ok(new
+            {
+                message = "Тест успішно опубліковано"
+            });
+        }
+
+        [HttpPatch("{id:int}/archive")]
+        public async Task<IActionResult> Archive(int id)
+        {
+            await _testService.ArchiveAsync(
+                id,
+                _currentUserService.UserId);
+
+            return Ok(new
+            {
+                message = "Тест успішно архівовано"
+            });
+        }
+    }
+}

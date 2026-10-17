@@ -189,7 +189,7 @@ namespace AiLearningPlatform.Services.Implementations
                                                    font-size:15px;
                                                    font-weight:600;
                                                    text-decoration:none;">
-                                                Переглянути запрошення →
+                                                Переглянути запрошення 
                                             </a>
 
                                         </td>

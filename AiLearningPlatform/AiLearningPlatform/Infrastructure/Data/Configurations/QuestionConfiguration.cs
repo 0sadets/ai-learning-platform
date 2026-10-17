@@ -18,6 +18,9 @@ namespace AiLearningPlatform.Infrastructure.Data.Configurations
             builder.Property(q => q.Type)
                 .IsRequired();
 
+            builder.Property(x => x.Points)
+                .HasDefaultValue(1);
+
             builder.HasOne(q => q.Test)
                 .WithMany(t => t.Questions)
                 .HasForeignKey(q => q.TestId)

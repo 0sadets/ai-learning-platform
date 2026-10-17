@@ -16,7 +16,8 @@ namespace AiLearningPlatform.Infrastructure.Data.Configurations
 
             builder.Property(a => a.Percentage)
                 .HasPrecision(5, 2);
-
+            builder.Property(x => x.Status)
+                .HasDefaultValue(TestAttemptStatus.InProgress);
             builder.HasOne(a => a.Test)
                 .WithMany(t => t.Attempts)
                 .HasForeignKey(a => a.TestId)

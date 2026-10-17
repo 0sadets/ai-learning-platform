@@ -137,6 +137,11 @@ builder.Services.AddScoped<ICourseMaterialService, CourseMaterialService>();
 builder.Services.AddScoped<
     ICourseAccessService,
     CourseAccessService>();
+builder.Services.AddScoped<ITestService, TestService>();
+builder.Services.AddScoped<ITestQuestionService, TestQuestionService>();
+builder.Services.AddScoped<
+    ITestAttemptService,
+    TestAttemptService>();
 
 
 

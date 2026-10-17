@@ -9,10 +9,12 @@
         public int UserId { get; set; }
 
         public DateTime StartedAt { get; set; } = DateTime.UtcNow;
-
         public DateTime? CompletedAt { get; set; }
+        public TestAttemptStatus Status { get; set; } = TestAttemptStatus.InProgress;
+
 
         public int? Score { get; set; }
+        public int? MaxScore { get; set; }
         public decimal? Percentage { get; set; }
 
         public Test Test { get; set; } = null!;
@@ -21,5 +23,10 @@
 
         public ICollection<StudentAnswer> Answers { get; set; }
             = new List<StudentAnswer>();
+    }
+    public enum TestAttemptStatus
+    {
+        InProgress = 1,
+        Completed = 2
     }
 }
