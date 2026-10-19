@@ -33,5 +33,15 @@ namespace AiLearningPlatform.Services.Interfaces
         Task ArchiveAsync(
             int testId,
             int currentUserId);
+
+        Task<TestDto> CreateFullAsync(
+            int courseId,
+            SaveFullTestDto dto,
+            int currentUserId);
+
+        Task<TestDto> SaveDraftAsync(
+            int testId,
+            SaveFullTestDto dto,
+            int currentUserId);
     }
 }

@@ -20,17 +20,34 @@ namespace AiLearningPlatform.Controllers
             _currentUserService = currentUserService;
         }
 
-        //private int GetCurrentUserId()
-        //{
-        //    var userId = User.FindFirstValue(
-        //        ClaimTypes.NameIdentifier);
+        [HttpPost("~/api/courses/{courseId:int}/tests/full")]
+        public async Task<IActionResult> CreateFull(
+            int courseId,
+            [FromBody] SaveFullTestDto dto)
+        {
+            var result = await _testService.CreateFullAsync(
+                courseId,
+                dto,
+                _currentUserService.UserId);
 
-        //    if (!int.TryParse(userId, out var id))
-        //        throw new UnauthorizedAccessException(
-        //            "Не вдалося визначити користувача");
+            return CreatedAtAction(
+                nameof(GetById),
+                new { id = result.Id },
+                result);
+        }
 
-        //    return id;
-        //}
+        [HttpPut("{id:int}/draft")]
+        public async Task<IActionResult> SaveDraft(
+            int id,
+            [FromBody] SaveFullTestDto dto)
+        {
+            var result = await _testService.SaveDraftAsync(
+                id,
+                dto,
+                _currentUserService.UserId);
+
+            return Ok(result);
+        }
 
         [HttpPost("~/api/courses/{courseId:int}/tests")]
         public async Task<IActionResult> Create(
