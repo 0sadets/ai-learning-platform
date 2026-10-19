@@ -1,11 +1,14 @@
 ﻿using AiLearningPlatform.Exceptions;
+using AiLearningPlatform.Infrastructure.Data;
 using AiLearningPlatform.Infrastructure.Repositories.Interfaces;
 using AiLearningPlatform.Models.Domain.Entities;
 using AiLearningPlatform.Models.Domain.Enums;
+using AiLearningPlatform.Models.DTOs.TestQuestions;
 using AiLearningPlatform.Models.DTOs.Tests;
 using AiLearningPlatform.Services.Implementations.Helpers;
 using AiLearningPlatform.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using System.Data;
 
 namespace AiLearningPlatform.Services.Implementations
 {
@@ -14,17 +17,162 @@ namespace AiLearningPlatform.Services.Implementations
         private readonly IRepository<Test> _testRepository;
         private readonly IRepository<Course> _courseRepository;
         private readonly IRepository<Enrollment> _enrollmentRepository;
-
+        private readonly IRepository<Question> _questionRepository;
+        private readonly IRepository<AnswerOption> _optionRepository;
+        private readonly IRepository<TestAttempt> _attemptRepository;
+        private readonly ApplicationDbContext _context;
         public TestService(
             IRepository<Test> testRepository,
             IRepository<Course> courseRepository,
-            IRepository<Enrollment> enrollmentRepository)
+            IRepository<Enrollment> enrollmentRepository,
+            IRepository<Question> questionRepository,
+            IRepository<AnswerOption> optionRepository,
+            IRepository<TestAttempt> attemptRepository,
+            ApplicationDbContext context)
         {
             _testRepository = testRepository;
             _courseRepository = courseRepository;
             _enrollmentRepository = enrollmentRepository;
-        }
 
+            _questionRepository = questionRepository;
+            _optionRepository = optionRepository;
+            _attemptRepository = attemptRepository;
+
+            _context = context;
+        }
+        // збереження повної чернетки
+        public async Task<TestDto> SaveDraftAsync(
+            int testId,
+            SaveFullTestDto dto,
+            int currentUserId)
+        {
+            // 1. Перевіряємо всі нові дані до змін у БД
+            ValidateFullTest(dto);
+
+            var newQuestions = BuildQuestions(dto.Questions);
+
+            // 2. Починаємо транзакцію
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync(
+                    IsolationLevel.Serializable);
+
+            // 3. Отримуємо існуючий тест
+            var test = await _testRepository
+                .Query()
+                .AsSplitQuery()
+                .Include(x => x.Course)
+                .Include(x => x.Questions)
+                    .ThenInclude(q => q.AnswerOptions)
+                .FirstOrDefaultAsync(x => x.Id == testId);
+
+            if (test == null)
+                throw new KeyNotFoundException(
+                    "Тест не знайдено");
+
+            // 4. Перевіряємо доступ
+            EnsureOwner(test.Course, currentUserId);
+            EnsureEditable(test);
+
+            if (test.Course.IsArchived)
+                throw new InvalidOperationException(
+                    "Не можна змінювати тест архівованого курсу");
+
+            // 5. Захищаємо вже створені спроби
+            var hasAttempts = await _attemptRepository
+                .Query()
+                .AnyAsync(x => x.TestId == testId);
+
+            if (hasAttempts)
+                throw new InvalidOperationException(
+                    "Не можна змінювати тест, " +
+                    "для якого вже існують спроби проходження");
+
+            // 6. Оновлюємо налаштування
+            test.Title = dto.Title.Trim();
+            test.Description = dto.Description?.Trim();
+
+            test.MaxAttempts = dto.MaxAttempts;
+            test.Deadline = dto.Deadline;
+
+            test.UpdatedAt = DateTime.UtcNow;
+
+            // 7. Видаляємо старі варіанти та питання
+            foreach (var oldQuestion in test.Questions.ToList())
+            {
+                foreach (var oldOption in oldQuestion.AnswerOptions.ToList())
+                {
+                    _optionRepository.Delete(oldOption);
+                }
+
+                _questionRepository.Delete(oldQuestion);
+            }
+
+            // 8. Додаємо повний новий список питань
+            foreach (var newQuestion in newQuestions)
+            {
+                newQuestion.TestId = test.Id;
+
+                await _questionRepository.AddAsync(newQuestion);
+            }
+
+            // 9. Зберігаємо всі зміни атомарно
+            await _testRepository.SaveAsync();
+
+            await transaction.CommitAsync();
+
+            // 10. Отримуємо актуальний тест з БД
+            return await GetByIdAsync(testId, currentUserId);
+        }
+        // створення тесту повне
+        public async Task<TestDto> CreateFullAsync(
+            int courseId,
+            SaveFullTestDto dto,
+            int currentUserId)
+        {
+            // 1. Перевіряємо курс і права власника
+            var course = await GetCourseAsync(courseId);
+
+            EnsureOwner(course, currentUserId);
+
+            // 2. Валідуємо налаштування
+            ValidateFullTest(dto);
+
+            // 3. Формуємо та валідуємо всі питання
+            var questions = BuildQuestions(dto.Questions);
+
+            // 4. Створюємо тест у пам'яті
+            var test = new Test
+            {
+                CourseId = courseId,
+
+                Title = dto.Title.Trim(),
+                Description = dto.Description?.Trim(),
+
+                MaxAttempts = dto.MaxAttempts,
+                Deadline = dto.Deadline,
+
+                IsPublished = false,
+                IsArchived = false,
+
+                CreatedAt = DateTime.UtcNow,
+
+                Questions = questions
+            };
+
+            // 5. Зберігаємо весь граф сутностей
+            // в одній транзакції
+            await using var transaction =
+                await _context.Database.BeginTransactionAsync();
+
+            await _testRepository.AddAsync(test);
+
+            await _testRepository.SaveAsync();
+
+            await transaction.CommitAsync();
+
+            // 6. Повертаємо створений тест
+            return MapToDto(test);
+        }
 
         // Archive
         public async Task ArchiveAsync(
@@ -360,7 +508,93 @@ namespace AiLearningPlatform.Services.Implementations
                 UpdatedAt = test.UpdatedAt
             };
         }
+        private static List<Question> BuildQuestions(
+            List<CreateQuestionDto>? questions)
+        {
+            if (questions == null)
+                throw new InvalidOperationException(
+                    "Список питань не може бути null");
 
-      
+            var result = new List<Question>();
+
+            for (var i = 0; i < questions.Count; i++)
+            {
+                var dto = questions[i];
+
+                if (dto == null)
+                    throw new InvalidOperationException(
+                        $"Питання №{i + 1} не може бути порожнім");
+
+                if (dto.AnswerOptions == null)
+                    throw new InvalidOperationException(
+                        $"У питанні №{i + 1} відсутні варіанти відповідей");
+
+                if (dto.AnswerOptions.Any(x => x == null))
+                    throw new InvalidOperationException(
+                        $"Питання №{i + 1} містить порожній варіант відповіді");
+
+                var options = dto.AnswerOptions
+                    .Select((option, index) => new AnswerOption
+                    {
+                        Text = option.Text?.Trim() ?? "",
+                        IsCorrect = option.IsCorrect,
+                        Order = index + 1
+                    })
+                    .ToList();
+
+                try
+                {
+                    TestQuestionValidator.Validate(
+                        dto.Text,
+                        dto.Type,
+                        dto.Points,
+                        options);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    throw new InvalidOperationException(
+                        $"Питання №{i + 1}: {ex.Message}");
+                }
+
+                result.Add(new Question
+                {
+                    Text = dto.Text.Trim(),
+                    Type = dto.Type,
+                    Points = dto.Points,
+                    Order = i + 1,
+                    AnswerOptions = options
+                });
+            }
+
+            return result;
+        }
+        private static void ValidateFullTest(
+            SaveFullTestDto dto)
+        {
+            if (string.IsNullOrWhiteSpace(dto.Title))
+                throw new InvalidOperationException(
+                    "Назва тесту є обов'язковою");
+
+            var title = dto.Title.Trim();
+
+            if (title.Length < 3 || title.Length > 200)
+                throw new InvalidOperationException(
+                    "Назва тесту повинна містити від 3 до 200 символів");
+
+            if (dto.Description?.Trim().Length > 2000)
+                throw new InvalidOperationException(
+                    "Опис тесту не може перевищувати 2000 символів");
+
+            if (dto.MaxAttempts.HasValue &&
+                dto.MaxAttempts.Value <= 0)
+            {
+                throw new InvalidOperationException(
+                    "Кількість спроб повинна бути більшою за нуль");
+            }
+
+            ValidateDeadline(dto.Deadline);
+        }
+
+
     }
 }
