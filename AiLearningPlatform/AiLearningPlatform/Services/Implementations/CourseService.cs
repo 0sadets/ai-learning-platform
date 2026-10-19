@@ -191,21 +191,24 @@ namespace AiLearningPlatform.Services.Implementations
                 .Query()
                 .CountAsync(x => x.CourseId == course.Id);
 
+            var isOwner =
+                course.CreatedByUserId == userId;
+
             var materialsCount = await _courseMaterialRepository
                 .Query()
                 .CountAsync(x => x.CourseId == course.Id);
 
             var testsCount = await _testRepository
                 .Query()
-                .CountAsync(x => x.CourseId == course.Id);
+                .CountAsync(x =>
+                    x.CourseId == course.Id &&
+                    !x.IsArchived &&
+                    (isOwner || x.IsPublished));
 
             var isEnrolled = await _enrollmentRepository
                 .ExistsAsync(x =>
                     x.CourseId == course.Id &&
                     x.UserId == userId);
-
-            var isOwner =
-                course.CreatedByUserId == userId;
 
             string? imageUrl = null;
 
