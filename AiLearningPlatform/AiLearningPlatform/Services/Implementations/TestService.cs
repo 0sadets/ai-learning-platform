@@ -358,8 +358,8 @@ namespace AiLearningPlatform.Services.Implementations
         }
         // Get By Course
         public async Task<List<TestDto>> GetByCourseAsync(
-            int courseId,
-            int currentUserId)
+             int courseId,
+             int currentUserId)
         {
             var course = await GetCourseAsync(courseId);
 
@@ -396,9 +396,153 @@ namespace AiLearningPlatform.Services.Implementations
                 .OrderByDescending(x => x.CreatedAt)
                 .ToListAsync();
 
-            return tests.Select(MapToDto).ToList();
-        }
+            var result = tests
+                .Select(MapToDto)
+                .ToList();
 
+            // Викладач отримує звичайний список тестів.
+            // Персональний прогрес йому не потрібен.
+            if (isOwner || tests.Count == 0)
+                return result;
+
+            // Отримуємо ID лише доступних студенту тестів.
+            var testIds = tests
+                .Select(x => x.Id)
+                .ToList();
+
+            // Один запит за всіма спробами студента
+            // для тестів цього курсу.
+            var attempts = await _attemptRepository
+                .Query()
+                .AsNoTracking()
+                .Where(x =>
+                    x.UserId == currentUserId &&
+                    testIds.Contains(x.TestId))
+                .Select(x => new
+                {
+                    x.Id,
+                    x.TestId,
+                    x.Status,
+                    x.Score,
+                    x.MaxScore,
+                    x.Percentage,
+                    x.StartedAt,
+                    x.CompletedAt
+                })
+                .ToListAsync();
+
+            // Групуємо спроби за тестами.
+            var attemptsByTest = attempts
+                .ToLookup(x => x.TestId);
+
+            var now = DateTime.UtcNow;
+
+            foreach (var testDto in result)
+            {
+                var testAttempts = attemptsByTest[testDto.Id]
+                    .ToList();
+
+                var completedAttempts = testAttempts
+                    .Where(x =>
+                        x.Status == TestAttemptStatus.Completed)
+                    .ToList();
+
+                var activeAttempt = testAttempts
+                    .Where(x =>
+                        x.Status == TestAttemptStatus.InProgress)
+                    .OrderByDescending(x => x.StartedAt)
+                    .FirstOrDefault();
+
+                var bestAttempt = completedAttempts
+                    .Where(x => x.Percentage.HasValue)
+                    .OrderByDescending(x => x.Percentage)
+                    .ThenByDescending(x => x.CompletedAt)
+                    .FirstOrDefault();
+
+                var lastCompletedAt = completedAttempts
+                    .Where(x => x.CompletedAt.HasValue)
+                    .OrderByDescending(x => x.CompletedAt)
+                    .Select(x => x.CompletedAt)
+                    .FirstOrDefault();
+
+                var isDeadlinePassed =
+                    testDto.Deadline.HasValue &&
+                    testDto.Deadline.Value <= now;
+
+                var attemptsCount = testAttempts.Count;
+
+                int? remainingAttempts = testDto.MaxAttempts.HasValue
+                    ? Math.Max(
+                        0,
+                        testDto.MaxAttempts.Value - attemptsCount)
+                    : null;
+
+                var hasRemainingAttempts =
+                    !remainingAttempts.HasValue ||
+                    remainingAttempts.Value > 0;
+
+                var canContinueAttempt =
+                    activeAttempt != null;
+
+                var canStartNewAttempt =
+                    !canContinueAttempt &&
+                    !isDeadlinePassed &&
+                    hasRemainingAttempts;
+
+                StudentTestStatus status;
+
+                if (canContinueAttempt)
+                {
+                    status = StudentTestStatus.InProgress;
+                }
+                else if (completedAttempts.Count > 0)
+                {
+                    status = StudentTestStatus.Completed;
+                }
+                else if (isDeadlinePassed)
+                {
+                    status = StudentTestStatus.Expired;
+                }
+                else if (!hasRemainingAttempts)
+                {
+                    status = StudentTestStatus.AttemptsExhausted;
+                }
+                else
+                {
+                    status = StudentTestStatus.NotStarted;
+                }
+
+                testDto.StudentProgress = new StudentTestProgressDto
+                {
+                    Status = status,
+
+                    AttemptsCount = attemptsCount,
+
+                    CompletedAttemptsCount =
+                        completedAttempts.Count,
+
+                    RemainingAttempts = remainingAttempts,
+
+                    ActiveAttemptId = activeAttempt?.Id,
+
+                    BestScore = bestAttempt?.Score,
+
+                    BestMaxScore = bestAttempt?.MaxScore,
+
+                    BestPercentage = bestAttempt?.Percentage,
+
+                    LastCompletedAt = lastCompletedAt,
+
+                    IsDeadlinePassed = isDeadlinePassed,
+
+                    CanStartNewAttempt = canStartNewAttempt,
+
+                    CanContinueAttempt = canContinueAttempt
+                };
+            }
+
+            return result;
+        }
         // CREATE
         public async Task<TestDto> CreateAsync(
             int courseId,
