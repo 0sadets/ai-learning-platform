@@ -11,5 +11,11 @@
         string GetPresignedUrl(
             string storageKey,
             TimeSpan? expiration = null);
+
+
+        Task<byte[]> DownloadAsync(
+            string storageKey,
+            CancellationToken cancellationToken = default);
+
     }
 }

@@ -4,14 +4,20 @@ using AiLearningPlatform.Infrastructure.Options;
 using AiLearningPlatform.Infrastructure.Repositories.Implementations;
 using AiLearningPlatform.Infrastructure.Repositories.Interfaces;
 using AiLearningPlatform.Models.Domain.Entities;
+using AiLearningPlatform.Models.DTOs.Ai;
+using AiLearningPlatform.Services.Exceptions;
 using AiLearningPlatform.Services.Implementations;
 using AiLearningPlatform.Services.Interfaces;
 using Amazon.S3;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
+using AiLearningPlatform.Services.BackgroundJobs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -35,6 +41,15 @@ builder.Services.Configure<FrontendOptions>(
 // email service
 builder.Services.Configure<EmailOptions>(
     builder.Configuration.GetSection("Email"));
+
+// ai options
+builder.Services.Configure<AiOptions>(
+    builder.Configuration.GetSection(AiOptions.SectionName));
+
+
+builder.Services.Configure<AiContentProcessingOptions>(
+    builder.Configuration.GetSection(
+        AiContentProcessingOptions.SectionName));
 
 builder.Services.AddHttpClient<IEmailService, EmailService>();
 
@@ -115,6 +130,58 @@ builder.Services
     });
 
 builder.Services.AddAuthorization();
+// ліміт на аі запити
+var aiRequestsPerHour =
+    builder.Environment.IsDevelopment() ? 15 : 3;
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode =
+        StatusCodes.Status429TooManyRequests;
+
+    options.OnRejected = async (
+        context,
+        cancellationToken) =>
+    {
+        var response = context.HttpContext.Response;
+
+        response.StatusCode =
+            StatusCodes.Status429TooManyRequests;
+
+        await response.WriteAsJsonAsync(
+            new
+            {
+                message = "Перевищено ліміт AI-генерацій. " +
+                          "Спробуй пізніше."
+            },
+            cancellationToken: cancellationToken);
+    };
+
+    options.AddPolicy("ai-generation", httpContext =>
+    {
+        // Ідентифікуємо користувача за JWT
+        var userId =
+            httpContext.User.FindFirst(
+                ClaimTypes.NameIdentifier)?.Value
+            ?? httpContext.User.FindFirst("sub")?.Value
+            ?? "unidentified-user";
+
+        // Максимум 3 генерації на годину
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: userId,
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = aiRequestsPerHour,
+                Window = TimeSpan.FromHours(1),
+                AutoReplenishment = true,
+
+                QueueLimit = 0,
+                QueueProcessingOrder =
+                    QueueProcessingOrder.OldestFirst
+            });
+    });
+});
+
+
 
 builder.Services.Configure<JwtSettings>(
     builder.Configuration.GetSection("Jwt"));
@@ -130,18 +197,44 @@ builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<ICourseService, CourseService>();
 builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
 builder.Services.AddScoped< IFileStorageService, R2FileStorageService>();
-builder.Services.AddScoped<
-    ICourseInvitationService,
-    CourseInvitationService>();
+builder.Services.AddScoped< ICourseInvitationService, CourseInvitationService>();
 builder.Services.AddScoped<ICourseMaterialService, CourseMaterialService>();
-builder.Services.AddScoped<
-    ICourseAccessService,
-    CourseAccessService>();
+builder.Services.AddScoped< ICourseAccessService, CourseAccessService>();
 builder.Services.AddScoped<ITestService, TestService>();
 builder.Services.AddScoped<ITestQuestionService, TestQuestionService>();
+builder.Services.AddScoped<ITestAttemptService, TestAttemptService>();
+
+builder.Services.AddScoped<ITextChunkingService, TextChunkingService>();
+
+builder.Services.AddScoped<ICourseMaterialContentExtractor, CourseMaterialContentExtractor>();
+
+builder.Services.AddScoped<IAiTestGenerationService, AiTestGenerationService>();
+
+// Керування завданнями AI-генерації
+builder.Services.AddScoped< IAiGenerationJobService, AiGenerationJobService<ApplicationDbContext>>();
+
+// Атомарне захоплення, heartbeat та прогрес
+builder.Services.AddScoped< IAiGenerationJobLeaseService,  AiGenerationJobLeaseService<ApplicationDbContext>>();
+
 builder.Services.AddScoped<
-    ITestAttemptService,
-    TestAttemptService>();
+    IAiGenerationJobProcessor,
+    AiGenerationJobProcessor<ApplicationDbContext>>();
+
+if (builder.Configuration.GetValue<bool>(
+        "Ai:BackgroundGenerationEnabled"))
+{
+    builder.Services.AddHostedService<
+        AiGenerationWorker>();
+}
+
+
+builder.Services.AddHttpClient<
+    ILlmService,
+    OpenAiCompatibleLlmService>(client =>
+    {
+        client.Timeout = TimeSpan.FromSeconds(120);
+    });
+
 
 
 
@@ -212,8 +305,10 @@ app.UseRouting();
 app.UseCors("AllowFrontend");
 
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
+
 
 app.Run();

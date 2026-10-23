@@ -21,6 +21,20 @@ namespace AiLearningPlatform.Infrastructure.Data.Configurations
             builder.Property(x => x.Points)
                 .HasDefaultValue(1);
 
+            builder.Property(q => q.IsAiGenerated)
+                .HasDefaultValue(false);
+
+            builder.Property(q => q.SourceMaterialTitle)
+                .HasMaxLength(300);
+
+            builder.Property(q => q.SourceExcerpt)
+                .HasMaxLength(1000);
+
+            builder.HasOne<CourseMaterial>()
+                .WithMany()
+                .HasForeignKey(q => q.SourceMaterialId)
+                .OnDelete(DeleteBehavior.SetNull);
+
             builder.HasOne(q => q.Test)
                 .WithMany(t => t.Questions)
                 .HasForeignKey(q => q.TestId)

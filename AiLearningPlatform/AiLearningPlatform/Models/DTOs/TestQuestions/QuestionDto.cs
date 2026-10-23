@@ -18,5 +18,17 @@ namespace AiLearningPlatform.Models.DTOs.TestQuestions
 
         public List<AnswerOptionDto> AnswerOptions
         { get; set; } = new();
+
+
+        public bool IsAiGenerated { get; set; }
+
+        public int? SourceMaterialId { get; set; }
+
+        public string? SourceMaterialTitle { get; set; }
+
+        public int? SourceChunkIndex { get; set; }
+
+        public string? SourceExcerpt { get; set; }
+
     }
 }

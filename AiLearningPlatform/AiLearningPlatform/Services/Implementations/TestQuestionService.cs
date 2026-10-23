@@ -5,6 +5,7 @@ using AiLearningPlatform.Models.DTOs.TestQuestions;
 using AiLearningPlatform.Services.Implementations.Helpers;
 using AiLearningPlatform.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using AiLearningPlatform.Services.Implementations.Helpers;
 
 namespace AiLearningPlatform.Services.Implementations
 {
@@ -14,17 +15,20 @@ namespace AiLearningPlatform.Services.Implementations
         private readonly IRepository<Question> _questionRepository;
         private readonly IRepository<AnswerOption> _optionRepository;
         private readonly IRepository<TestAttempt> _attemptRepository;
+        private readonly IRepository<CourseMaterial> _materialRepository;
 
         public TestQuestionService(
             IRepository<Test> testRepository,
             IRepository<Question> questionRepository,
             IRepository<AnswerOption> optionRepository,
-            IRepository<TestAttempt> attemptRepository)
+            IRepository<TestAttempt> attemptRepository,
+            IRepository<CourseMaterial> materialRepository)
         {
             _testRepository = testRepository;
             _questionRepository = questionRepository;
             _optionRepository = optionRepository;
             _attemptRepository = attemptRepository;
+            _materialRepository = materialRepository;
         }
 
         //REORDER 
@@ -209,17 +213,21 @@ namespace AiLearningPlatform.Services.Implementations
             return questions.Select(MapToDto).ToList();
         }
         // CREATE
+
         public async Task<QuestionDto> CreateAsync(
             int testId,
             CreateQuestionDto dto,
             int currentUserId)
         {
+            // 1. Отримуємо тест і перевіряємо власника
             var test = await GetOwnedTestAsync(
-                testId, currentUserId);
+                testId,
+                currentUserId);
 
             EnsureEditable(test);
             await EnsureNoAttemptsAsync(testId);
 
+            // 2. Готуємо і валідуємо варіанти відповідей
             var options = BuildOptions(dto.AnswerOptions);
 
             TestQuestionValidator.Validate(
@@ -228,28 +236,69 @@ namespace AiLearningPlatform.Services.Implementations
                 dto.Points,
                 options);
 
+            // 3. Отримуємо джерело, якщо воно вказане
+            var sourceMaterials =
+                new Dictionary<int, CourseMaterial>();
+
+            if (dto.SourceMaterialId is int sourceId)
+            {
+                var material = await _materialRepository
+                    .Query()
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(x =>
+                        x.Id == sourceId &&
+                        x.CourseId == test.CourseId);
+
+                if (material == null)
+                {
+                    throw new InvalidOperationException(
+                        "Джерело питання не знайдено " +
+                        "в поточному курсі.");
+                }
+
+                sourceMaterials.Add(material.Id, material);
+            }
+
+            // 4. Перевіряємо метадані джерела
+            var source = QuestionSourceHelper.Validate(
+                dto,
+                sourceMaterials,
+                questionNumber: 1);
+
+            // 5. Визначаємо порядок нового питання
             var maxOrder = await _questionRepository
                 .Query()
                 .Where(x => x.TestId == testId)
                 .Select(x => (int?)x.Order)
                 .MaxAsync() ?? 0;
 
+            // 6. Створюємо питання разом із джерелом
             var question = new Question
             {
                 TestId = testId,
+
                 Text = dto.Text.Trim(),
                 Type = dto.Type,
                 Points = dto.Points,
                 Order = maxOrder + 1,
 
-                AnswerOptions = options
+                AnswerOptions = options,
+
+                IsAiGenerated = dto.IsAiGenerated,
+                SourceMaterialId = source.MaterialId,
+                SourceMaterialTitle = source.Title,
+                SourceChunkIndex = source.ChunkIndex,
+                SourceExcerpt = source.Excerpt
             };
 
+            // 7. Зберігаємо питання
             await _questionRepository.AddAsync(question);
             await _questionRepository.SaveAsync();
 
             return MapToDto(question);
         }
+
+
         // PRIVATE HELPERS
         private async Task<Test> GetOwnedTestAsync(
             int testId,
@@ -319,6 +368,7 @@ namespace AiLearningPlatform.Services.Implementations
                 })
                 .ToList();
         }
+
         private static QuestionDto MapToDto(Question question)
         {
             return new QuestionDto
@@ -330,6 +380,13 @@ namespace AiLearningPlatform.Services.Implementations
                 Type = question.Type,
                 Points = question.Points,
                 Order = question.Order,
+
+                IsAiGenerated = question.IsAiGenerated,
+
+                SourceMaterialId = question.SourceMaterialId,
+                SourceMaterialTitle = question.SourceMaterialTitle,
+                SourceChunkIndex = question.SourceChunkIndex,
+                SourceExcerpt = question.SourceExcerpt,
 
                 AnswerOptions = question.AnswerOptions
                     .OrderBy(x => x.Order)
@@ -343,6 +400,8 @@ namespace AiLearningPlatform.Services.Implementations
                     .ToList()
             };
         }
+
+    
 
     }
 }
