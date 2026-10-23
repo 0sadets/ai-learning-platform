@@ -21,6 +21,7 @@ namespace AiLearningPlatform.Services.Implementations
         private readonly IRepository<AnswerOption> _optionRepository;
         private readonly IRepository<TestAttempt> _attemptRepository;
         private readonly ApplicationDbContext _context;
+        private readonly IRepository<CourseMaterial> _materialRepository;
         public TestService(
             IRepository<Test> testRepository,
             IRepository<Course> courseRepository,
@@ -28,7 +29,8 @@ namespace AiLearningPlatform.Services.Implementations
             IRepository<Question> questionRepository,
             IRepository<AnswerOption> optionRepository,
             IRepository<TestAttempt> attemptRepository,
-            ApplicationDbContext context)
+            ApplicationDbContext context,
+            IRepository<CourseMaterial> materialRepository)
         {
             _testRepository = testRepository;
             _courseRepository = courseRepository;
@@ -39,6 +41,7 @@ namespace AiLearningPlatform.Services.Implementations
             _attemptRepository = attemptRepository;
 
             _context = context;
+            _materialRepository = materialRepository;
         }
         // збереження повної чернетки
         public async Task<TestDto> SaveDraftAsync(
@@ -49,7 +52,7 @@ namespace AiLearningPlatform.Services.Implementations
             // 1. Перевіряємо всі нові дані до змін у БД
             ValidateFullTest(dto);
 
-            var newQuestions = BuildQuestions(dto.Questions);
+            //var newQuestions = BuildQuestions(dto.Questions);
 
             // 2. Починаємо транзакцію
             await using var transaction =
@@ -86,6 +89,19 @@ namespace AiLearningPlatform.Services.Implementations
                 throw new InvalidOperationException(
                     "Не можна змінювати тест, " +
                     "для якого вже існують спроби проходження");
+
+
+            // Перевіряємо всі джерела питань
+            var sourceMaterials = await LoadSourceMaterialsAsync(
+                test.CourseId,
+                dto.Questions);
+
+            // Формуємо новий список з урахуванням
+            // метаданих AI-генерації
+            var newQuestions = BuildQuestions(
+                dto.Questions,
+                sourceMaterials);
+
 
             // 6. Оновлюємо налаштування
             test.Title = dto.Title.Trim();
@@ -137,10 +153,19 @@ namespace AiLearningPlatform.Services.Implementations
             // 2. Валідуємо налаштування
             ValidateFullTest(dto);
 
-            // 3. Формуємо та валідуємо всі питання
-            var questions = BuildQuestions(dto.Questions);
 
-            // 4. Створюємо тест у пам'яті
+            // 3. Перевіряємо джерела в межах цього курсу
+            var sourceMaterials = await LoadSourceMaterialsAsync(
+                courseId,
+                dto.Questions);
+
+            // 4. Формуємо та валідуємо питання
+            var questions = BuildQuestions(
+                dto.Questions,
+                sourceMaterials);
+
+
+            // 5. Створюємо тест у пам'яті
             var test = new Test
             {
                 CourseId = courseId,
@@ -159,7 +184,7 @@ namespace AiLearningPlatform.Services.Implementations
                 Questions = questions
             };
 
-            // 5. Зберігаємо весь граф сутностей
+            // 6. Зберігаємо весь граф сутностей
             // в одній транзакції
             await using var transaction =
                 await _context.Database.BeginTransactionAsync();
@@ -170,7 +195,7 @@ namespace AiLearningPlatform.Services.Implementations
 
             await transaction.CommitAsync();
 
-            // 6. Повертаємо створений тест
+            // 7. Повертаємо створений тест
             return MapToDto(test);
         }
 
@@ -652,12 +677,61 @@ namespace AiLearningPlatform.Services.Implementations
                 UpdatedAt = test.UpdatedAt
             };
         }
+        // перевірка джерел курсу
+
+        private async Task<Dictionary<int, CourseMaterial>>
+            LoadSourceMaterialsAsync(
+                int courseId,
+                List<CreateQuestionDto> questions)
+        {
+
+
+            if (questions == null)
+            {
+                throw new InvalidOperationException(
+                    "Список питань не може бути null.");
+            }
+
+
+            var sourceIds = questions
+                .Where(q => q != null &&
+                            q.SourceMaterialId.HasValue)
+                .Select(q => q.SourceMaterialId!.Value)
+                .Distinct()
+                .ToList();
+
+            if (sourceIds.Count == 0)
+                return new Dictionary<int, CourseMaterial>();
+
+            var materials = await _materialRepository
+                .Query()
+                .AsNoTracking()
+                .Where(x =>
+                    x.CourseId == courseId &&
+                    sourceIds.Contains(x.Id))
+                .ToDictionaryAsync(x => x.Id);
+
+            if (materials.Count != sourceIds.Count)
+            {
+                throw new InvalidOperationException(
+                    "Одне або декілька джерел запитань " +
+                    "не належать цьому курсу або були видалені.");
+            }
+
+            return materials;
+        }
+
+
+
         private static List<Question> BuildQuestions(
-            List<CreateQuestionDto>? questions)
+            List<CreateQuestionDto>? questions,
+            IReadOnlyDictionary<int, CourseMaterial> sourceMaterials)
         {
             if (questions == null)
+            {
                 throw new InvalidOperationException(
                     "Список питань не може бути null");
+            }
 
             var result = new List<Question>();
 
@@ -666,21 +740,22 @@ namespace AiLearningPlatform.Services.Implementations
                 var dto = questions[i];
 
                 if (dto == null)
+                {
                     throw new InvalidOperationException(
                         $"Питання №{i + 1} не може бути порожнім");
+                }
 
-                if (dto.AnswerOptions == null)
+                if (dto.AnswerOptions == null ||
+                    dto.AnswerOptions.Any(x => x == null))
+                {
                     throw new InvalidOperationException(
-                        $"У питанні №{i + 1} відсутні варіанти відповідей");
-
-                if (dto.AnswerOptions.Any(x => x == null))
-                    throw new InvalidOperationException(
-                        $"Питання №{i + 1} містить порожній варіант відповіді");
+                        $"Питання №{i + 1} містить некоректні відповіді");
+                }
 
                 var options = dto.AnswerOptions
                     .Select((option, index) => new AnswerOption
                     {
-                        Text = option.Text?.Trim() ?? "",
+                        Text = option.Text?.Trim() ?? string.Empty,
                         IsCorrect = option.IsCorrect,
                         Order = index + 1
                     })
@@ -700,18 +775,34 @@ namespace AiLearningPlatform.Services.Implementations
                         $"Питання №{i + 1}: {ex.Message}");
                 }
 
+                // Перевіряємо й готуємо джерело
+                var source = QuestionSourceHelper.Validate(
+                    dto,
+                    sourceMaterials,
+                    i + 1);
+
                 result.Add(new Question
                 {
                     Text = dto.Text.Trim(),
                     Type = dto.Type,
                     Points = dto.Points,
                     Order = i + 1,
-                    AnswerOptions = options
+
+                    AnswerOptions = options,
+
+                    IsAiGenerated = dto.IsAiGenerated,
+
+                    SourceMaterialId = source.MaterialId,
+                    SourceMaterialTitle = source.Title,
+                    SourceChunkIndex = source.ChunkIndex,
+                    SourceExcerpt = source.Excerpt
                 });
             }
 
             return result;
         }
+
+    
         private static void ValidateFullTest(
             SaveFullTestDto dto)
         {

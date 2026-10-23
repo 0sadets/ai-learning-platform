@@ -129,9 +129,9 @@ namespace AiLearningPlatform.Services.Implementations
             return Map(material);
         }
         public async Task<CourseMaterialDto> UpdateAsync(
-      int courseId,
-      int materialId,
-      UpdateCourseMaterialDto dto)
+            int courseId,
+            int materialId,
+            UpdateCourseMaterialDto dto)
         {
             await _courseAccess.GetOwnedAsync(courseId);
 
@@ -259,7 +259,14 @@ namespace AiLearningPlatform.Services.Implementations
             material.StorageKey = newStorageKey;
             material.OriginalFileName =
                 Path.GetFileName(file.FileName);
-            material.ContentType = file.ContentType;
+
+            material.ContentType =
+                Path.GetExtension(file.FileName).Equals(
+                    ".txt",
+                    StringComparison.OrdinalIgnoreCase)
+                    ? "text/plain; charset=utf-8"
+                    : file.ContentType;
+
             material.FileSize = file.Length;
 
             return oldStorageKey;
@@ -347,7 +354,14 @@ namespace AiLearningPlatform.Services.Implementations
 
             material.StorageKey = storageKey;
             material.OriginalFileName = file.FileName;
-            material.ContentType = file.ContentType;
+
+            material.ContentType =
+                Path.GetExtension(file.FileName).Equals(
+                    ".txt",
+                    StringComparison.OrdinalIgnoreCase)
+                    ? "text/plain; charset=utf-8"
+                    : file.ContentType;
+
             material.FileSize = file.Length;
         }
 

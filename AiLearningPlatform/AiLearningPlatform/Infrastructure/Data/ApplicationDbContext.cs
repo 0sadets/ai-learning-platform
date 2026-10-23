@@ -23,6 +23,9 @@ namespace AiLearningPlatform.Infrastructure.Data
         public DbSet<StudentAnswer> StudentAnswers { get; set; }
         public DbSet<StudentAnswerOption> StudentAnswerOptions { get; set; }
         public DbSet<CourseInvitation> CourseInvitations { get; set; }
+
+        public DbSet<AiGenerationJob> AiGenerationJobs => Set<AiGenerationJob>();
+
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
