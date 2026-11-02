@@ -16,6 +16,7 @@ namespace AiLearningPlatform.Services.Implementations
         private readonly IRepository<Test> _testRepository;
         private readonly IRepository<TestAttempt> _attemptRepository;
         private readonly IRepository<StudentAnswer> _studentAnswerRepository;
+        private readonly IRepository<Question> _questionRepository;
         private readonly IRepository<Enrollment> _enrollmentRepository;
         private readonly ApplicationDbContext _context;
 
@@ -24,13 +25,15 @@ namespace AiLearningPlatform.Services.Implementations
             IRepository<TestAttempt> attemptRepository,
             IRepository<StudentAnswer> studentAnswerRepository,
             IRepository<Enrollment> enrollmentRepository,
-            ApplicationDbContext context)
+            ApplicationDbContext context,
+            IRepository<Question> questionRepository)
         {
             _testRepository = testRepository;
             _attemptRepository = attemptRepository;
             _studentAnswerRepository = studentAnswerRepository;
             _enrollmentRepository = enrollmentRepository;
             _context = context;
+            _questionRepository = questionRepository;
         }
         // деталі спроби студента
         public async Task<TeacherAttemptDetailsDto>
@@ -273,10 +276,9 @@ namespace AiLearningPlatform.Services.Implementations
         }
 
 
-        //GetResult
         public async Task<TestAttemptResultDto> GetResultAsync(
-            int attemptId,
-            int currentUserId)
+           int attemptId,
+           int currentUserId)
         {
             var attempt = await _attemptRepository
                 .Query()
@@ -295,7 +297,101 @@ namespace AiLearningPlatform.Services.Implementations
                 throw new InvalidOperationException(
                     "Спроба ще не завершена");
 
-            return MapToResult(attempt);
+            // Завантажуємо всі питання тесту разом із варіантами
+            var questions = await _questionRepository
+                .Query()
+                .AsNoTracking()
+                .Where(x => x.TestId == attempt.TestId)
+                .Include(x => x.AnswerOptions)
+                .OrderBy(x => x.Order)
+                .ToListAsync();
+
+            // Завантажуємо відповіді студента
+            var studentAnswers = await _studentAnswerRepository
+                .Query()
+                .AsNoTracking()
+                .Where(x => x.TestAttemptId == attemptId)
+                .Include(x => x.SelectedOptions)
+                .ToListAsync();
+
+            var answersByQuestionId = studentAnswers
+                .ToDictionary(x => x.QuestionId);
+
+            var questionResults = questions.Select(question =>
+            {
+                answersByQuestionId.TryGetValue(
+                    question.Id,
+                    out var studentAnswer);
+
+                var selectedOptionIds = studentAnswer?.SelectedOptions
+                    .Select(x => x.AnswerOptionId)
+                    .ToHashSet() ?? new HashSet<int>();
+
+                return new AttemptQuestionResultDto
+                {
+                    QuestionId = question.Id,
+
+                    Text = question.Text,
+                    Type = question.Type,
+                    Points = question.Points,
+                    Order = question.Order,
+
+                    IsAnswered = studentAnswer != null,
+
+                    IsCorrect = studentAnswer?.IsCorrect,
+
+                    TextAnswer = studentAnswer?.TextAnswer,
+
+                    AnswerOptions = question.AnswerOptions
+                        .OrderBy(x => x.Order)
+                        .Select(option => new AttemptAnswerOptionDto
+                        {
+                            Id = option.Id,
+                            Text = option.Text,
+                            Order = option.Order,
+
+                            IsCorrect = option.IsCorrect,
+
+                            IsSelected = selectedOptionIds.Contains(option.Id)
+                        })
+                        .ToList(),
+
+                    IsAiGenerated = question.IsAiGenerated,
+
+                    SourceMaterialId = question.IsAiGenerated
+                        ? question.SourceMaterialId
+                        : null,
+
+                    SourceMaterialTitle = question.IsAiGenerated
+                        ? question.SourceMaterialTitle
+                        : null,
+
+                    SourceChunkIndex = question.IsAiGenerated
+                        ? question.SourceChunkIndex
+                        : null,
+
+                    SourceExcerpt = question.IsAiGenerated
+                        ? question.SourceExcerpt
+                        : null
+                };
+            }).ToList();
+
+            return new TestAttemptResultDto
+            {
+                Id = attempt.Id,
+                TestId = attempt.TestId,
+
+                Status = attempt.Status,
+
+                StartedAt = attempt.StartedAt,
+                CompletedAt = attempt.CompletedAt,
+
+                Score = attempt.Score,
+                MaxScore = attempt.MaxScore,
+                Percentage = attempt.Percentage,
+
+                Questions = questionResults
+            };
         }
         //історія спроб студента
         public async Task<List<TestAttemptResultDto>> GetMyAttemptsAsync(

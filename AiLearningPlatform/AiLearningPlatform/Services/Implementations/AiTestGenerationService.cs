@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using AiLearningPlatform.Infrastructure.Options;
 using AiLearningPlatform.Infrastructure.Repositories.Interfaces;
 using AiLearningPlatform.Models.Domain.Entities;
 using AiLearningPlatform.Models.DTOs.Ai;
@@ -12,13 +13,17 @@ using AiLearningPlatform.Services.Exceptions;
 using AiLearningPlatform.Services.Implementations.Helpers;
 using AiLearningPlatform.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using AiLearningPlatform.Infrastructure.Options;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Options;
+using AiLearningPlatform.Models.Domain.Enums;
 
 namespace AiLearningPlatform.Services.Implementations;
 
 public sealed class AiTestGenerationService
     : IAiTestGenerationService
 {
-    private const string ModelKey = "gemini-lite";
+  //  private const string ModelKey = "gemini-lite";
 
 
     private const int MaxMaterials = 5;
@@ -50,19 +55,23 @@ public sealed class AiTestGenerationService
     private readonly ICourseMaterialContentExtractor _extractor;
     private readonly ILlmService _llmService;
     private readonly ILogger<AiTestGenerationService> _logger;
+    private readonly AiOptions _aiOptions;
 
     public AiTestGenerationService(
         ICourseAccessService courseAccess,
         IRepository<CourseMaterial> materialRepository,
         ICourseMaterialContentExtractor extractor,
         ILlmService llmService,
-        ILogger<AiTestGenerationService> logger)
+        ILogger<AiTestGenerationService> logger,
+        IOptions<AiOptions> aiOption)
     {
         _courseAccess = courseAccess;
         _materialRepository = materialRepository;
         _extractor = extractor;
         _llmService = llmService;
         _logger = logger;
+
+        _aiOptions = aiOption.Value;
     }
 
 
@@ -113,6 +122,15 @@ public sealed class AiTestGenerationService
     {
         var stopwatch = Stopwatch.StartNew();
 
+        var modelKey = _aiOptions.DefaultModel;
+
+        if (string.IsNullOrWhiteSpace(modelKey) ||
+            !_aiOptions.Models.ContainsKey(modelKey))
+        {
+            throw new InvalidOperationException(
+                "AI-модель за замовчуванням не налаштована.");
+        }
+
 
         // Питання, які вже існують у конструкторі тесту.
         // Вони не входять до кількості нових питань.
@@ -140,6 +158,30 @@ public sealed class AiTestGenerationService
                 "Деякі вибрані матеріали не знайдено в цьому курсі.");
         }
 
+        var pdfPageRanges = request.PdfPageRanges
+            ?? new Dictionary<int, PdfPageRangeDto>();
+
+        foreach (var (materialId, _) in pdfPageRanges)
+        {
+            var material = materials.Single(
+                x => x.Id == materialId);
+
+            var extension = Path.GetExtension(
+                material.OriginalFileName ??
+                material.StorageKey ??
+                string.Empty);
+
+            if (material.Type != CourseMaterialType.File ||
+                !extension.Equals(
+                    ".pdf",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException(
+                    $"Матеріал {materialId} не є PDF. " +
+                    "Вибір сторінок підтримується лише для PDF.");
+            }
+        }
+
         // 3. Отримуємо всі chunks вибраних матеріалів
         var sourceChunks = new List<SourceChunk>();
 
@@ -153,9 +195,16 @@ public sealed class AiTestGenerationService
             var material = materials.Single(
                 x => x.Id == materialId);
 
+
+            pdfPageRanges.TryGetValue(
+                materialId,
+                out var pdfPageRange);
+
             var extracted = await _extractor.ExtractAsync(
                 material,
-                cancellationToken);
+                cancellationToken,
+                pdfPageRange);
+
 
             totalSourceCharacters += extracted.CharacterCount;
 
@@ -552,7 +601,7 @@ public sealed class AiTestGenerationService
 
 
                 var llmRequest = new LlmGenerationRequest(
-                    ModelKey: ModelKey,
+                    ModelKey: modelKey,
                     SystemPrompt: SystemPrompt,
                     UserPrompt: prompt,
                     MaxOutputTokens: 3072,
@@ -928,6 +977,31 @@ public sealed class AiTestGenerationService
                 "Вибери від 1 до 5 навчальних матеріалів.");
         }
 
+
+        if (request.PdfPageRanges != null)
+        {
+            foreach (var (materialId, range)
+                     in request.PdfPageRanges)
+            {
+                if (!request.MaterialIds.Contains(materialId))
+                {
+                    throw new ArgumentException(
+                        $"PDF-діапазон задано для матеріалу " +
+                        $"{materialId}, якого немає у materialIds.");
+                }
+
+                if (range == null ||
+                    range.StartPage < 1 ||
+                    range.EndPage < range.StartPage)
+                {
+                    throw new ArgumentException(
+                        $"Некоректний діапазон PDF-сторінок " +
+                        $"для матеріалу {materialId}.");
+                }
+            }
+        }
+
+
         if (string.IsNullOrWhiteSpace(request.Difficulty) ||
             !new[] { "easy", "medium", "hard" }
                 .Contains(
@@ -1092,6 +1166,31 @@ public sealed class AiTestGenerationService
       "True" або "False" як назви варіантів.
     - Генеруй як істинні, так і хибні твердження,
       якщо зміст матеріалу це дозволяє.
+          
+    ВАЖЛИВО — ЛОГІЧНА ПЕРЕВІРКА TRUEFALSE:
+
+    - Спочатку сформуй твердження, а потім незалежно
+      визнач його істинність на основі evidence.
+    - Не визначай isCorrect за кількістю істинних
+      або хибних питань, яких потрібно досягти.
+    - Для істинного твердження evidence повинна
+      прямо підтверджувати його зміст.
+    - Для хибного твердження evidence повинна
+      прямо спростовувати його зміст.
+    - Щоб створити хибне твердження, візьми факт
+      із джерела та зміни ОДНУ істотну деталь:
+      дату, особу, об'єкт, кількість, властивість
+      або причинно-наслідковий зв'язок.
+    - Не змінюй лише isCorrect, залишаючи
+      істинне твердження без змін.
+    - Не використовуй як хибне твердження факт,
+      який прямо підтверджується джерелом.
+    - Якщо не вдається отримати однозначне
+      хибне твердження, обери інший факт.
+    - Перед поверненням JSON перевір:
+      якщо evidence підтверджує text, правильне "Так";
+      якщо evidence спростовує text, правильне "Ні".
+    
     
     НАВЧАЛЬНА ЦІННІСТЬ ЗАПИТАНЬ:
 
@@ -1359,6 +1458,23 @@ public sealed class AiTestGenerationService
                 "Не змінюй значення isCorrect довільно. " +
                 "Правильність відповіді повинна " +
                 "відповідати самому твердженню.");
+
+            builder.AppendLine(
+                "УВАГА: кількість хибних тверджень " +
+                "потрібно забезпечити зміною фактів " +
+                "у формулюваннях, а НЕ зміною позначок " +
+                "правильності відповідей.");
+
+            builder.AppendLine(
+                "Для кожного хибного твердження " +
+                "evidence повинна містити правильний " +
+                "факт, який явно спростовує text.");
+
+            builder.AppendLine(
+                "Перед поверненням результату " +
+                "окремо перевір відповідність кожного " +
+                "твердження його позначці Так або Ні.");
+
         }
 
 

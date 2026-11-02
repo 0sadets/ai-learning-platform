@@ -68,7 +68,14 @@ public sealed class OpenAiCompatibleLlmService : ILlmService
                 throw new InvalidOperationException(
                     "Для OpenRouter дозволені лише безкоштовні моделі.");
             }
+        } 
+        else if (providerName.Equals(
+                     "OpenAI",
+                     StringComparison.OrdinalIgnoreCase))
+        {
+            providerOptions = _options.OpenAI;
         }
+
         else
         {
             throw new InvalidOperationException(
@@ -98,6 +105,7 @@ public sealed class OpenAiCompatibleLlmService : ILlmService
 
         // 4. Формуємо запит до мовної моделі
 
+
         var payload = new Dictionary<string, object?>
         {
             ["model"] = model.ModelId,
@@ -114,20 +122,42 @@ public sealed class OpenAiCompatibleLlmService : ILlmService
             role = "user",
             content = request.UserPrompt
         }
-    },
-
-            ["max_tokens"] = Math.Clamp(
-                request.MaxOutputTokens,
-                256,
-                4096)
+    }
         };
+
+        var maxOutputTokens = Math.Clamp(
+            request.MaxOutputTokens,
+            256,
+            4096);
+
+        if (providerName.Equals(
+                "OpenAI",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            payload["max_completion_tokens"] = maxOutputTokens;
+
+            payload["store"] = false;
+        }
+        else
+        {
+            payload["max_tokens"] = maxOutputTokens;
+        }
 
         if (request.ResponseFormat != null)
         {
-            payload["response_format"] =
-                request.ResponseFormat;
+            payload["response_format"] = request.ResponseFormat;
         }
 
+
+        if (providerName.Equals(
+                "OpenAI",
+                StringComparison.OrdinalIgnoreCase) &&
+            model.ModelId.Equals(
+                "gpt-6-luna",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            payload["reasoning_effort"] = "none";
+        }
 
         using var httpRequest = new HttpRequestMessage(
             HttpMethod.Post,

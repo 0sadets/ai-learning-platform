@@ -5,8 +5,11 @@ namespace AiLearningPlatform.Services.Interfaces
 {
     public interface ICourseMaterialContentExtractor
     {
+
         Task<ExtractedCourseMaterial> ExtractAsync(
             CourseMaterial material,
-            CancellationToken cancellationToken = default);
+            CancellationToken cancellationToken = default,
+            PdfPageRangeDto? pdfPageRange = null);
+
     }
 }

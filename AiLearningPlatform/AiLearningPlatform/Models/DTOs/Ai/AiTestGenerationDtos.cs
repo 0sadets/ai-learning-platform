@@ -4,7 +4,7 @@ namespace AiLearningPlatform.Models.DTOs.Ai;
 public sealed class AiTestGenerationRequestDto
 {
     public List<int> MaterialIds { get; set; } = new();
-
+  
 
     public string Difficulty { get; set; } = "medium";
 
@@ -19,8 +19,10 @@ public sealed class AiTestGenerationRequestDto
             : QuestionCounts.SingleChoice
             + QuestionCounts.MultipleChoice
             + QuestionCounts.TrueFalse;
-
+    public Dictionary<int, PdfPageRangeDto> PdfPageRanges
+    { get; set; } = new();
     public List<string>? ExistingQuestions { get; init; } = new();
+
 
 }
 

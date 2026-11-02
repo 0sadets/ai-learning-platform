@@ -19,22 +19,48 @@ public sealed class CourseMaterialContentExtractor
     private readonly IFileStorageService _fileStorageService;
     private readonly ITextChunkingService _chunkingService;
     private readonly AiContentProcessingOptions _options;
+    private readonly ILogger<CourseMaterialContentExtractor> _logger;
 
     public CourseMaterialContentExtractor(
         IFileStorageService fileStorageService,
         ITextChunkingService chunkingService,
-        IOptions<AiContentProcessingOptions> options)
+        IOptions<AiContentProcessingOptions> options,
+        ILogger<CourseMaterialContentExtractor> logger)
     {
         _fileStorageService = fileStorageService;
         _chunkingService = chunkingService;
         _options = options.Value;
+        _logger = logger;
     }
+
 
     public async Task<ExtractedCourseMaterial> ExtractAsync(
         CourseMaterial material,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        PdfPageRangeDto? pdfPageRange = null)
+
     {
         ArgumentNullException.ThrowIfNull(material);
+
+
+        if (pdfPageRange != null)
+        {
+            var extension = Path.GetExtension(
+                material.OriginalFileName ??
+                material.StorageKey ??
+                string.Empty);
+
+            if (material.Type != CourseMaterialType.File ||
+                !extension.Equals(
+                    ".pdf",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException(
+                    "Діапазон сторінок можна вказувати " +
+                    "лише для PDF-матеріалів.");
+            }
+        }
+
 
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -47,7 +73,8 @@ public sealed class CourseMaterialContentExtractor
             CourseMaterialType.File =>
                 await ExtractFileTextAsync(
                     material,
-                    cancellationToken),
+                    cancellationToken,
+                    pdfPageRange),
 
             CourseMaterialType.Link =>
                 throw new NotSupportedException(
@@ -94,7 +121,8 @@ public sealed class CourseMaterialContentExtractor
 
     private async Task<string> ExtractFileTextAsync(
         CourseMaterial material,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        PdfPageRangeDto? pdfPageRange)
     {
         if (string.IsNullOrWhiteSpace(material.StorageKey))
         {
@@ -148,7 +176,8 @@ public sealed class CourseMaterialContentExtractor
             {
                 ".pdf" => ExtractPdfText(
                     bytes,
-                    cancellationToken),
+                    cancellationToken,
+                    pdfPageRange),
 
                 ".docx" => ExtractDocxText(
                     bytes,
@@ -177,9 +206,11 @@ public sealed class CourseMaterialContentExtractor
     // PDF
     // =========================
 
+
     private string ExtractPdfText(
         byte[] bytes,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        PdfPageRangeDto? pdfPageRange)
     {
         using var stream = new MemoryStream(
             bytes,
@@ -187,45 +218,161 @@ public sealed class CourseMaterialContentExtractor
 
         using var document = PdfDocument.Open(stream);
 
-        if (_options.MaxPdfPages <= 0)
+        if (pdfPageRange != null)
         {
-            throw new InvalidOperationException(
-                "Некоректне обмеження кількості PDF-сторінок.");
+            return ExtractSelectedPdfPages(
+                document,
+                pdfPageRange,
+                cancellationToken);
         }
 
-        if (document.NumberOfPages > _options.MaxPdfPages)
+
+        if (_options.MaxPdfPages <= 0 ||
+            _options.MaxChunksPerMaterial <= 0 ||
+            _options.MaxTextCharacters <= 0 ||
+            _options.ChunkSizeChars <= _options.ChunkOverlapChars)
         {
             throw new InvalidOperationException(
-                $"PDF містить більше " +
-                $"{_options.MaxPdfPages} сторінок.");
+                "Некоректні налаштування обробки PDF.");
         }
 
-        var builder = new StringBuilder();
+        var totalPages = document.NumberOfPages;
 
-        foreach (var page in document.GetPages())
+        if (totalPages == 0)
+        {
+            throw new InvalidOperationException(
+                "PDF не містить сторінок.");
+        }
+
+        // Максимальна кількість сторінок,
+        // які перевіряємо в одному проході.
+        var pagesToInspect = Math.Min(
+            totalPages,
+            _options.MaxPdfPages);
+
+        var extractedPages =
+            new List<(int Number, string Text)>();
+
+        // Рівномірно переглядаємо документ,
+        // а не обмежуємося першими сторінками.
+        for (var i = 0; i < pagesToInspect; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            var pageText =
-                ContentOrderTextExtractor.GetText(
-                    page,
-                    addDoubleNewline: true);
+            var pageNumber =
+                (int)Math.Floor(
+                    (i + 0.5) * totalPages / pagesToInspect) + 1;
+
+            pageNumber = Math.Clamp(
+                pageNumber,
+                1,
+                totalPages);
+
+            var page = document.GetPage(pageNumber);
+
+            var pageText = ContentOrderTextExtractor.GetText(
+                page,
+                addDoubleNewline: true);
 
             if (string.IsNullOrWhiteSpace(pageText))
                 continue;
 
-            // Залишаємо позначку сторінки
-            AppendWithLimit(
-                builder,
-                $"[Сторінка {page.Number}]\n" +
-                pageText.Trim() + "\n\n");
+            extractedPages.Add((
+                pageNumber,
+                pageText.Trim()));
+        }
+
+        if (extractedPages.Count == 0)
+        {
+            throw new InvalidOperationException(
+                "PDF не містить доступного тексту. " +
+                "Можливо, документ є сканованим.");
+        }
+
+        // Консервативний бюджет, щоб не перевищувати
+        // обмеження поточного chunking.
+        // Це оцінка, а не математична гарантія
+        // для документів із нестандартною версткою.
+        var approximateChunkBudget =
+            (long)_options.MaxChunksPerMaterial *
+            Math.Max(
+                1,
+                _options.ChunkSizeChars -
+                _options.ChunkOverlapChars) / 2;
+
+        var textBudget = (int)Math.Min(
+            _options.MaxTextCharacters,
+            approximateChunkBudget);
+
+        var totalAvailableCharacters =
+            extractedPages.Sum(x => (long)x.Text.Length + 32);
+
+        var pagesToSelect = extractedPages.Count;
+
+        if (totalAvailableCharacters > textBudget)
+        {
+            var averagePageLength =
+                extractedPages.Average(
+                    x => x.Text.Length + 32);
+
+            pagesToSelect = Math.Clamp(
+                (int)Math.Floor(
+                    textBudget / averagePageLength),
+                1,
+                extractedPages.Count);
+        }
+
+        var builder = new StringBuilder();
+        var includedPages = 0;
+
+        for (var i = 0; i < pagesToSelect; i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // Рівномірна вибірка з доступних сторінок.
+            var index = (int)Math.Floor(
+                (i + 0.5) *
+                extractedPages.Count /
+                pagesToSelect);
+
+            index = Math.Clamp(
+                index,
+                0,
+                extractedPages.Count - 1);
+
+            var selectedPage = extractedPages[index];
+
+            var value =
+                $"[Сторінка {selectedPage.Number}]\n" +
+                selectedPage.Text + "\n\n";
+
+            // Не обрізаємо текст сторінки посеред речення.
+            if (builder.Length + value.Length > textBudget)
+                continue;
+
+            builder.Append(value);
+            includedPages++;
         }
 
         if (builder.Length == 0)
         {
             throw new InvalidOperationException(
-                "PDF не містить доступного тексту. " +
-                "Можливо, документ складається зі сканованих сторінок.");
+                "Не вдалося відібрати текст PDF " +
+                "в межах допустимого обсягу.");
+        }
+
+        if (includedPages < totalPages)
+        {
+            _logger.LogWarning(
+                "AI PDF partial extraction: " +
+                "TotalPages={TotalPages}, " +
+                "InspectedPages={InspectedPages}, " +
+                "SelectedPages={SelectedPages}, " +
+                "Characters={Characters}",
+                totalPages,
+                extractedPages.Count,
+                includedPages,
+                builder.Length);
         }
 
         return builder.ToString();
@@ -320,4 +467,67 @@ public sealed class CourseMaterialContentExtractor
 
         builder.Append(value);
     }
+
+
+
+    private string ExtractSelectedPdfPages(
+        PdfDocument document,
+        PdfPageRangeDto range,
+        CancellationToken cancellationToken)
+    {
+        var totalPages = document.NumberOfPages;
+
+        if (range.StartPage < 1 ||
+            range.EndPage < range.StartPage ||
+            range.EndPage > totalPages)
+        {
+            throw new ArgumentException(
+                $"Некоректний діапазон PDF-сторінок. " +
+                $"Документ містить {totalPages} сторінок.");
+        }
+
+        var selectedPagesCount =
+            (long)range.EndPage - range.StartPage + 1;
+
+        if (_options.MaxPdfPages <= 0 ||
+            selectedPagesCount > _options.MaxPdfPages)
+        {
+            throw new InvalidOperationException(
+                $"За одну генерацію дозволено обробити " +
+                $"не більше {_options.MaxPdfPages} PDF-сторінок.");
+        }
+
+        var builder = new StringBuilder();
+
+        for (var pageNumber = range.StartPage;
+             pageNumber <= range.EndPage;
+             pageNumber++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var page = document.GetPage(pageNumber);
+
+            var pageText = ContentOrderTextExtractor.GetText(
+                page,
+                addDoubleNewline: true);
+
+            if (string.IsNullOrWhiteSpace(pageText))
+                continue;
+
+            AppendWithLimit(
+                builder,
+                $"[Сторінка {pageNumber}]\n" +
+                pageText.Trim() + "\n\n");
+        }
+
+        if (builder.Length == 0)
+        {
+            throw new InvalidOperationException(
+                "Вибрані PDF-сторінки не містять " +
+                "доступного для обробки тексту.");
+        }
+
+        return builder.ToString();
+    }
+
 }

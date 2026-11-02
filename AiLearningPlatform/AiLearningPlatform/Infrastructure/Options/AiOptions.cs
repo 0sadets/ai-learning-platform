@@ -10,6 +10,7 @@ public sealed class AiOptions
     public AiProviderOptions Gemini { get; set; } = new();
 
     public AiProviderOptions OpenRouter { get; set; } = new();
+    public AiProviderOptions OpenAI { get; set; } = new();
 
     public bool GenerationEnabled { get; set; } = false;
 
