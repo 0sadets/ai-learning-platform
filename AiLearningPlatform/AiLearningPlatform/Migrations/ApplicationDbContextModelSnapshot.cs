@@ -368,6 +368,9 @@ namespace AiLearningPlatform.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
+                    b.Property<int?>("PageCount")
+                        .HasColumnType("integer");
+
                     b.Property<string>("StorageKey")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");

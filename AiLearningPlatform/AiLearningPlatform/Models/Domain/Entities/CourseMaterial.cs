@@ -25,6 +25,7 @@ namespace AiLearningPlatform.Models.Domain.Entities
         public string? ContentType { get; set; }
 
         public long? FileSize { get; set; }
+        public int? PageCount { get; set; }
 
         // інше
         public int Order { get; set; }
