@@ -5,6 +5,7 @@ using AiLearningPlatform.Models.Domain.Enums;
 using AiLearningPlatform.Models.DTOs.CourseMaterials;
 using AiLearningPlatform.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using UglyToad.PdfPig;
 
 namespace AiLearningPlatform.Services.Implementations
 {
@@ -224,12 +225,11 @@ namespace AiLearningPlatform.Services.Implementations
         // HELPERS
 
         private async Task<string?> ReplaceFileAsync(
-             CourseMaterial material,
-             IFormFile file,
-             int courseId)
+            CourseMaterial material,
+            IFormFile file,
+            int courseId)
         {
-            const long maxFileSize =
-                20 * 1024 * 1024;
+            const long maxFileSize = 20 * 1024 * 1024;
 
             if (file.Length == 0)
             {
@@ -243,9 +243,10 @@ namespace AiLearningPlatform.Services.Implementations
                     "Максимальний розмір файлу — 20 MB.");
             }
 
-            var extension =
-                Path.GetExtension(file.FileName)
-                    .ToLowerInvariant();
+            var extension = Path.GetExtension(file.FileName)
+                .ToLowerInvariant();
+
+            var pageCount = GetPdfPageCount(file);
 
             var newStorageKey =
                 $"courses/{courseId}/materials/{Guid.NewGuid()}{extension}";
@@ -261,13 +262,12 @@ namespace AiLearningPlatform.Services.Implementations
                 Path.GetFileName(file.FileName);
 
             material.ContentType =
-                Path.GetExtension(file.FileName).Equals(
-                    ".txt",
-                    StringComparison.OrdinalIgnoreCase)
+                extension == ".txt"
                     ? "text/plain; charset=utf-8"
                     : file.ContentType;
 
             material.FileSize = file.Length;
+            material.PageCount = pageCount;
 
             return oldStorageKey;
         }
@@ -328,12 +328,17 @@ namespace AiLearningPlatform.Services.Implementations
         }
 
         private async Task UploadFileAsync(
-            CourseMaterial material,
-            IFormFile file,
-            int courseId)
+           CourseMaterial material,
+           IFormFile file,
+           int courseId)
         {
-            const long maxFileSize =
-                20 * 1024 * 1024; // 20 MB
+            const long maxFileSize = 20 * 1024 * 1024;
+
+            if (file.Length == 0)
+            {
+                throw new InvalidOperationException(
+                    "Файл порожній.");
+            }
 
             if (file.Length > maxFileSize)
             {
@@ -341,9 +346,11 @@ namespace AiLearningPlatform.Services.Implementations
                     "Максимальний розмір файлу — 20 MB.");
             }
 
-            var extension =
-                Path.GetExtension(file.FileName)
-                    .ToLowerInvariant();
+            var extension = Path.GetExtension(file.FileName)
+                .ToLowerInvariant();
+
+            // Визначаємо кількість сторінок до завантаження в R2.
+            var pageCount = GetPdfPageCount(file);
 
             var storageKey =
                 $"courses/{courseId}/materials/{Guid.NewGuid()}{extension}";
@@ -356,13 +363,12 @@ namespace AiLearningPlatform.Services.Implementations
             material.OriginalFileName = file.FileName;
 
             material.ContentType =
-                Path.GetExtension(file.FileName).Equals(
-                    ".txt",
-                    StringComparison.OrdinalIgnoreCase)
+                extension == ".txt"
                     ? "text/plain; charset=utf-8"
                     : file.ContentType;
 
             material.FileSize = file.Length;
+            material.PageCount = pageCount;
         }
 
         private CourseMaterialDto Map(
@@ -394,9 +400,38 @@ namespace AiLearningPlatform.Services.Implementations
                 ContentType = material.ContentType,
                 FileSize = material.FileSize,
 
+                PageCount = material.PageCount,
+
                 Order = material.Order,
                 CreatedAt = material.CreatedAt
             };
+        }
+        // PRIVATE HELPERS
+        private static int? GetPdfPageCount(IFormFile file)
+        {
+            var extension = Path.GetExtension(file.FileName)
+                .ToLowerInvariant();
+
+            if (extension != ".pdf")
+                return null;
+
+            try
+            {
+                using var stream = file.OpenReadStream();
+                using var document = PdfDocument.Open(stream);
+
+                return document.NumberOfPages;
+            }
+            catch (Exception ex) when (
+                ex is IOException ||
+                ex is UnauthorizedAccessException ||
+                ex is InvalidOperationException ||
+                ex is ArgumentException)
+            {
+                throw new InvalidOperationException(
+                    "Не вдалося визначити кількість сторінок PDF-файлу.",
+                    ex);
+            }
         }
     }
 }

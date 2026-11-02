@@ -23,7 +23,7 @@ namespace AiLearningPlatform.Models.DTOs.CourseMaterials
         public string? ContentType { get; set; }
 
         public long? FileSize { get; set; }
-
+        public int? PageCount { get; set; }
         public int Order { get; set; }
 
         public DateTime CreatedAt { get; set; }
