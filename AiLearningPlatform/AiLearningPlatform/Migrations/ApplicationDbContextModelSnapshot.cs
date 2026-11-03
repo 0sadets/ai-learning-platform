@@ -397,6 +397,45 @@ namespace AiLearningPlatform.Migrations
                     b.ToTable("CourseMaterials");
                 });
 
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.CourseMaterialContentSnapshot", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CharacterCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ContentSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("CourseMaterialId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("FetchedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SourceUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseMaterialId", "FetchedAtUtc");
+
+                    b.ToTable("CourseMaterialContentSnapshots");
+                });
+
             modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.Enrollment", b =>
                 {
                     b.Property<int>("Id")
@@ -814,6 +853,17 @@ namespace AiLearningPlatform.Migrations
                         .IsRequired();
 
                     b.Navigation("Course");
+                });
+
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.CourseMaterialContentSnapshot", b =>
+                {
+                    b.HasOne("AiLearningPlatform.Models.Domain.Entities.CourseMaterial", "CourseMaterial")
+                        .WithMany()
+                        .HasForeignKey("CourseMaterialId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CourseMaterial");
                 });
 
             modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.Enrollment", b =>

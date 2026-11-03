@@ -200,10 +200,43 @@ public sealed class AiTestGenerationService
                 materialId,
                 out var pdfPageRange);
 
-            var extracted = await _extractor.ExtractAsync(
-                material,
-                cancellationToken,
-                pdfPageRange);
+
+            _logger.LogInformation(
+                "AI MATERIAL EXTRACTION STARTED: " +
+                "MaterialId={MaterialId}, Type={Type}",
+                material.Id,
+                material.Type);
+
+            ExtractedCourseMaterial extracted;
+
+            try
+            {
+                extracted = await _extractor.ExtractAsync(
+                    material,
+                    cancellationToken,
+                    pdfPageRange);
+            }
+            catch (Exception ex) when (
+                ex is not OperationCanceledException)
+            {
+                _logger.LogError(
+                    ex,
+                    "AI MATERIAL EXTRACTION FAILED: " +
+                    "MaterialId={MaterialId}, Error={Error}",
+                    material.Id,
+                    ex.Message);
+
+                throw;
+            }
+
+            _logger.LogInformation(
+                "AI MATERIAL EXTRACTION COMPLETED: " +
+                "MaterialId={MaterialId}, Characters={Characters}, " +
+                "Chunks={Chunks}",
+                material.Id,
+                extracted.CharacterCount,
+                extracted.Chunks.Count);
+
 
 
             totalSourceCharacters += extracted.CharacterCount;
