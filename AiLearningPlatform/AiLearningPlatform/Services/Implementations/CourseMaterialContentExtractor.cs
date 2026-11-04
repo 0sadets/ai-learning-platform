@@ -20,19 +20,47 @@ public sealed class CourseMaterialContentExtractor
     private readonly ITextChunkingService _chunkingService;
     private readonly AiContentProcessingOptions _options;
     private readonly ILogger<CourseMaterialContentExtractor> _logger;
+    private readonly ILinkLearningContentService  _linkLearningContentService;
+    private readonly ILinkMaterialSnapshotStore _linkSnapshotStore;
 
     public CourseMaterialContentExtractor(
         IFileStorageService fileStorageService,
         ITextChunkingService chunkingService,
         IOptions<AiContentProcessingOptions> options,
-        ILogger<CourseMaterialContentExtractor> logger)
+        ILogger<CourseMaterialContentExtractor> logger,
+       ILinkLearningContentService linkLearningContentService,
+       ILinkMaterialSnapshotStore linkSnapshotStore)
     {
         _fileStorageService = fileStorageService;
         _chunkingService = chunkingService;
         _options = options.Value;
         _logger = logger;
+        _linkLearningContentService = linkLearningContentService;
+        _linkSnapshotStore = linkSnapshotStore;
     }
 
+
+    public async Task RefreshLinkSnapshotAsync(
+        CourseMaterial material,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(material);
+
+        if (material.Type != CourseMaterialType.Link)
+        {
+            throw new ArgumentException(
+                "Оновлення вебвмісту доступне " +
+                "лише для матеріалів типу Link.");
+        }
+
+        await _linkSnapshotStore.GetOrCreateTextAsync(
+            material,
+            ct => ExtractLinkTextAsync(
+                material,
+                ct),
+            cancellationToken,
+            forceRefresh: true);
+    }
 
     public async Task<ExtractedCourseMaterial> ExtractAsync(
         CourseMaterial material,
@@ -76,10 +104,17 @@ public sealed class CourseMaterialContentExtractor
                     cancellationToken,
                     pdfPageRange),
 
+
+
             CourseMaterialType.Link =>
-                throw new NotSupportedException(
-                    "Генерація тестів за посиланнями " +
-                    "поки не підтримується."),
+                await _linkSnapshotStore.GetOrCreateTextAsync(
+                    material,
+                    ct => ExtractLinkTextAsync(
+                        material,
+                        ct),
+                    cancellationToken),
+
+
 
             _ => throw new NotSupportedException(
                 "Невідомий тип навчального матеріалу.")
@@ -106,6 +141,111 @@ public sealed class CourseMaterialContentExtractor
             Chunks: result.Chunks
         );
     }
+
+
+
+    private async Task<string> ExtractLinkTextAsync(
+        CourseMaterial material,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(material.Url))
+        {
+            throw new InvalidOperationException(
+                "Навчальний матеріал не містить посилання.");
+        }
+
+        var resource = await _linkLearningContentService.ExtractAsync(
+            material.Url,
+            cancellationToken);
+
+        string text;
+
+        switch (resource.Kind)
+        {
+            case LinkResourceKind.Html:
+                {
+                    text = resource.Text
+                        ?? throw new InvalidOperationException(
+                            "Не вдалося отримати текст HTML-сторінки.");
+
+                    break;
+                }
+
+            case LinkResourceKind.Pdf:
+                {
+                    var bytes = resource.Bytes
+                        ?? throw new InvalidOperationException(
+                            "Не вдалося отримати PDF-документ.");
+
+                    text = ExtractPdfText(
+                        bytes,
+                        cancellationToken,
+                        pdfPageRange: null);
+
+                    break;
+                }
+
+            case LinkResourceKind.Docx:
+                {
+                    var bytes = resource.Bytes
+                        ?? throw new InvalidOperationException(
+                            "Не вдалося отримати DOCX-документ.");
+
+                    try
+                    {
+                        text = ExtractDocxText(
+                            bytes,
+                            cancellationToken);
+                    }
+                    catch (Exception ex)
+                        when (ex is not OperationCanceledException
+                                 and not OutOfMemoryException)
+                    {
+                        throw new InvalidOperationException(
+                            "Не вдалося прочитати DOCX-документ. " +
+                            "Перевір його формат і цілісність.",
+                            ex);
+                    }
+
+                    break;
+                }
+
+            case LinkResourceKind.Txt:
+                {
+                    var bytes = resource.Bytes
+                        ?? throw new InvalidOperationException(
+                            "Не вдалося отримати TXT-документ.");
+
+                    text = await ExtractTxtTextAsync(
+                        bytes,
+                        cancellationToken);
+
+                    break;
+                }
+
+            default:
+                throw new NotSupportedException(
+                    "Непідтримуваний тип навчального ресурсу.");
+        }
+
+        if (text.Length > _options.MaxTextCharacters)
+        {
+            throw new InvalidOperationException(
+                "Навчальний текст вебресурсу " +
+                "перевищує допустимий обсяг.");
+        }
+
+        _logger.LogInformation(
+            "AI LINK MATERIAL EXTRACTED: " +
+            "MaterialId={MaterialId}, " +
+            "Kind={Kind}, Characters={Characters}",
+            material.Id,
+            resource.Kind,
+            text.Length);
+
+        return text;
+    }
+
 
     private static string GetTextContent(
         CourseMaterial material)

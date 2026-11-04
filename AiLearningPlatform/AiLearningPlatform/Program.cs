@@ -4,13 +4,10 @@ using AiLearningPlatform.Infrastructure.Options;
 using AiLearningPlatform.Infrastructure.Repositories.Implementations;
 using AiLearningPlatform.Infrastructure.Repositories.Interfaces;
 using AiLearningPlatform.Models.Domain.Entities;
-using AiLearningPlatform.Models.DTOs.Ai;
-using AiLearningPlatform.Services.Exceptions;
 using AiLearningPlatform.Services.Implementations;
 using AiLearningPlatform.Services.Interfaces;
 using Amazon.S3;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -18,6 +15,7 @@ using System.Text;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using AiLearningPlatform.Services.BackgroundJobs;
+using AiLearningPlatform.Services.Implementations.Links;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -203,12 +201,31 @@ builder.Services.AddScoped< ICourseAccessService, CourseAccessService>();
 builder.Services.AddScoped<ITestService, TestService>();
 builder.Services.AddScoped<ITestQuestionService, TestQuestionService>();
 builder.Services.AddScoped<ITestAttemptService, TestAttemptService>();
-
 builder.Services.AddScoped<ITextChunkingService, TextChunkingService>();
-
 builder.Services.AddScoped<ICourseMaterialContentExtractor, CourseMaterialContentExtractor>();
-
 builder.Services.AddScoped<IAiTestGenerationService, AiTestGenerationService>();
+builder.Services.AddScoped< IHtmlLearningContentExtractor,  HtmlLearningContentExtractor>();
+
+builder.Services.AddScoped< ILinkMaterialSnapshotStore, LinkMaterialSnapshotStore<ApplicationDbContext>>();
+
+builder.Services.AddScoped< ILinkLearningContentService, LinkLearningContentService>();
+
+
+
+
+
+builder.Services.AddHttpClient<
+    ILinkContentFetcher,
+    LinkContentFetcher>(client =>
+    {
+        client.Timeout = Timeout.InfiniteTimeSpan;
+
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(
+            "Ilearn/1.0");
+    })
+    .ConfigurePrimaryHttpMessageHandler(
+        () => LinkContentFetcher.CreateSafeHandler());
+
 
 // Керування завданнями AI-генерації
 builder.Services.AddScoped< IAiGenerationJobService, AiGenerationJobService<ApplicationDbContext>>();

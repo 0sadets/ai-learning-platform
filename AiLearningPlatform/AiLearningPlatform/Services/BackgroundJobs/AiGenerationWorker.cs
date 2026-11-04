@@ -188,12 +188,35 @@ public sealed class AiGenerationWorker : BackgroundService
                 .GetRequiredService<
                     IAiGenerationJobLeaseService>();
 
+
+            var userMessage = ex switch
+            {
+                NotSupportedException => ex.Message,
+
+                ArgumentException => ex.Message,
+
+                InvalidOperationException
+                    when ex.Message.StartsWith(
+                        "Не вдалося завантажити навчальний ресурс.",
+                        StringComparison.Ordinal)
+                    => ex.Message,
+
+                InvalidOperationException
+                    when ex.Message.StartsWith(
+                        "Навчальний текст",
+                        StringComparison.Ordinal)
+                    => ex.Message,
+
+                _ => "Не вдалося завершити AI-генерацію."
+            };
+
+
             // Не зберігаємо повний текст винятку
             // у користувацькому ErrorMessage.
             var failed = await leaseService.FailAsync(
                 job.Id,
                 leaseToken,
-                "Не вдалося завершити AI-генерацію.");
+                userMessage);
 
             if (!failed)
             {

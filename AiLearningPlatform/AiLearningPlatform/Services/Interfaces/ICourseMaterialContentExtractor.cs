@@ -11,5 +11,11 @@ namespace AiLearningPlatform.Services.Interfaces
             CancellationToken cancellationToken = default,
             PdfPageRangeDto? pdfPageRange = null);
 
+
+        Task RefreshLinkSnapshotAsync(
+            CourseMaterial material,
+            CancellationToken cancellationToken = default);
+
+
     }
 }
