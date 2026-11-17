@@ -209,8 +209,6 @@ public sealed class LinkMaterialSnapshotStore<TDbContext>
         }
         catch
         {
-            // Якщо запис у БД не вдався,
-            // видаляємо вже завантажений файл.
             try
             {
                 await _storage.DeleteAsync(storageKey);

@@ -39,7 +39,8 @@ namespace AiLearningPlatform.Infrastructure.Repositories.Interfaces
         EntityEntry<TEntity> Entry(TEntity entity);
         IQueryable<TEntity> Query();
         Task UpdateAsync(TEntity entityToUpdate);
-
+        Task SaveAsync(
+            CancellationToken cancellationToken = default);
         IQueryable<TEntity> Query(bool ignoreQueryFilters = false);
     }
 }
