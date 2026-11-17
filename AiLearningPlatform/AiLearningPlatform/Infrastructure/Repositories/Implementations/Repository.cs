@@ -184,6 +184,10 @@ namespace AiLearningPlatform.Infrastructure.Repositories.Implementations
             return ignoreQueryFilters ? dbSet.IgnoreQueryFilters() : dbSet.AsQueryable();
         }
 
-
+        public async Task SaveAsync(
+            CancellationToken cancellationToken = default)
+        {
+            await context.SaveChangesAsync(cancellationToken);
+        }
     }
 }

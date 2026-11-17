@@ -25,6 +25,14 @@ namespace AiLearningPlatform.Infrastructure.Data
         public DbSet<CourseInvitation> CourseInvitations { get; set; }
         public DbSet<CourseMaterialContentSnapshot> CourseMaterialContentSnapshots {  get; set; }
         public DbSet<AiGenerationJob> AiGenerationJobs => Set<AiGenerationJob>();
+        public DbSet<CourseKnowledgeGraph> CourseKnowledgeGraphs { get; set; }
+        public DbSet<KnowledgeConcept> KnowledgeConcepts { get; set; }
+        public DbSet<KnowledgeRelation> KnowledgeRelations { get; set; }
+        public DbSet<KnowledgeRelationEvidence>  KnowledgeRelationEvidences { get; set; }
+        public DbSet<KnowledgeConceptEvidence> KnowledgeConceptEvidences { get; set; }
+        public DbSet<KnowledgeTopic> KnowledgeTopics { get; set; }
+        public DbSet<KnowledgeTopicConcept> KnowledgeTopicConcepts
+        { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {

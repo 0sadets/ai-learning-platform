@@ -338,6 +338,46 @@ namespace AiLearningPlatform.Migrations
                     b.ToTable("CourseInvitations");
                 });
 
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.CourseKnowledgeGraph", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Revision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("SourceContentHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("SourceMaterialIdsJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValue("[]");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseId")
+                        .IsUnique();
+
+                    b.ToTable("CourseKnowledgeGraphs");
+                });
+
             modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.CourseMaterial", b =>
                 {
                     b.Property<int>("Id")
@@ -468,6 +508,231 @@ namespace AiLearningPlatform.Migrations
                         .IsUnique();
 
                     b.ToTable("Enrollments");
+                });
+
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.KnowledgeConcept", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CourseKnowledgeGraphId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1500)
+                        .HasColumnType("character varying(1500)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsManuallyEdited")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("LastSeenRevision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseKnowledgeGraphId", "NormalizedName")
+                        .IsUnique();
+
+                    b.ToTable("KnowledgeConcepts");
+                });
+
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.KnowledgeConceptEvidence", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ChunkIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CourseMaterialId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Excerpt")
+                        .IsRequired()
+                        .HasMaxLength(2500)
+                        .HasColumnType("character varying(2500)");
+
+                    b.Property<int>("KnowledgeConceptId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseMaterialId");
+
+                    b.HasIndex("KnowledgeConceptId", "CourseMaterialId", "ChunkIndex")
+                        .IsUnique();
+
+                    b.ToTable("KnowledgeConceptEvidences");
+                });
+
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.KnowledgeRelation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("EvidenceExcerpt")
+                        .HasMaxLength(2500)
+                        .HasColumnType("character varying(2500)");
+
+                    b.Property<bool>("IsManuallyEdited")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<int?>("SourceChunkIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SourceConceptId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SourceMaterialId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TargetConceptId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SourceMaterialId");
+
+                    b.HasIndex("TargetConceptId");
+
+                    b.HasIndex("SourceConceptId", "TargetConceptId", "Type")
+                        .IsUnique();
+
+                    b.ToTable("KnowledgeRelations");
+                });
+
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.KnowledgeRelationEvidence", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ChunkIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CourseMaterialId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Excerpt")
+                        .IsRequired()
+                        .HasMaxLength(2500)
+                        .HasColumnType("character varying(2500)");
+
+                    b.Property<int>("KnowledgeRelationId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseMaterialId");
+
+                    b.HasIndex("KnowledgeRelationId", "CourseMaterialId", "ChunkIndex", "Role")
+                        .IsUnique();
+
+                    b.ToTable("KnowledgeRelationEvidences");
+                });
+
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.KnowledgeTopic", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CourseKnowledgeGraphId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1500)
+                        .HasColumnType("character varying(1500)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsManuallyEdited")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("LastSeenRevision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseKnowledgeGraphId", "NormalizedName")
+                        .IsUnique();
+
+                    b.ToTable("KnowledgeTopics");
+                });
+
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.KnowledgeTopicConcept", b =>
+                {
+                    b.Property<int>("KnowledgeTopicId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("KnowledgeConceptId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("KnowledgeTopicId", "KnowledgeConceptId");
+
+                    b.HasIndex("KnowledgeConceptId");
+
+                    b.ToTable("KnowledgeTopicConcepts");
                 });
 
             modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.Question", b =>
@@ -844,6 +1109,17 @@ namespace AiLearningPlatform.Migrations
                     b.Navigation("InvitedUser");
                 });
 
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.CourseKnowledgeGraph", b =>
+                {
+                    b.HasOne("AiLearningPlatform.Models.Domain.Entities.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Course");
+                });
+
             modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.CourseMaterial", b =>
                 {
                     b.HasOne("AiLearningPlatform.Models.Domain.Entities.Course", "Course")
@@ -883,6 +1159,111 @@ namespace AiLearningPlatform.Migrations
                     b.Navigation("Course");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.KnowledgeConcept", b =>
+                {
+                    b.HasOne("AiLearningPlatform.Models.Domain.Entities.CourseKnowledgeGraph", "Graph")
+                        .WithMany()
+                        .HasForeignKey("CourseKnowledgeGraphId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Graph");
+                });
+
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.KnowledgeConceptEvidence", b =>
+                {
+                    b.HasOne("AiLearningPlatform.Models.Domain.Entities.CourseMaterial", "Material")
+                        .WithMany()
+                        .HasForeignKey("CourseMaterialId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AiLearningPlatform.Models.Domain.Entities.KnowledgeConcept", "Concept")
+                        .WithMany()
+                        .HasForeignKey("KnowledgeConceptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Concept");
+
+                    b.Navigation("Material");
+                });
+
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.KnowledgeRelation", b =>
+                {
+                    b.HasOne("AiLearningPlatform.Models.Domain.Entities.KnowledgeConcept", "SourceConcept")
+                        .WithMany()
+                        .HasForeignKey("SourceConceptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AiLearningPlatform.Models.Domain.Entities.CourseMaterial", "SourceMaterial")
+                        .WithMany()
+                        .HasForeignKey("SourceMaterialId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AiLearningPlatform.Models.Domain.Entities.KnowledgeConcept", "TargetConcept")
+                        .WithMany()
+                        .HasForeignKey("TargetConceptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SourceConcept");
+
+                    b.Navigation("SourceMaterial");
+
+                    b.Navigation("TargetConcept");
+                });
+
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.KnowledgeRelationEvidence", b =>
+                {
+                    b.HasOne("AiLearningPlatform.Models.Domain.Entities.CourseMaterial", "Material")
+                        .WithMany()
+                        .HasForeignKey("CourseMaterialId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AiLearningPlatform.Models.Domain.Entities.KnowledgeRelation", "Relation")
+                        .WithMany("Evidences")
+                        .HasForeignKey("KnowledgeRelationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Material");
+
+                    b.Navigation("Relation");
+                });
+
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.KnowledgeTopic", b =>
+                {
+                    b.HasOne("AiLearningPlatform.Models.Domain.Entities.CourseKnowledgeGraph", "CourseKnowledgeGraph")
+                        .WithMany()
+                        .HasForeignKey("CourseKnowledgeGraphId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CourseKnowledgeGraph");
+                });
+
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.KnowledgeTopicConcept", b =>
+                {
+                    b.HasOne("AiLearningPlatform.Models.Domain.Entities.KnowledgeConcept", "Concept")
+                        .WithMany()
+                        .HasForeignKey("KnowledgeConceptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AiLearningPlatform.Models.Domain.Entities.KnowledgeTopic", "Topic")
+                        .WithMany("ConceptLinks")
+                        .HasForeignKey("KnowledgeTopicId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Concept");
+
+                    b.Navigation("Topic");
                 });
 
             modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.Question", b =>
@@ -1038,6 +1419,16 @@ namespace AiLearningPlatform.Migrations
                     b.Navigation("Materials");
 
                     b.Navigation("Tests");
+                });
+
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.KnowledgeRelation", b =>
+                {
+                    b.Navigation("Evidences");
+                });
+
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.KnowledgeTopic", b =>
+                {
+                    b.Navigation("ConceptLinks");
                 });
 
             modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.Question", b =>

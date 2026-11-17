@@ -194,21 +194,37 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<ICourseService, CourseService>();
 builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
-builder.Services.AddScoped< IFileStorageService, R2FileStorageService>();
-builder.Services.AddScoped< ICourseInvitationService, CourseInvitationService>();
+builder.Services.AddScoped<IFileStorageService, R2FileStorageService>();
+builder.Services.AddScoped<ICourseInvitationService, CourseInvitationService>();
 builder.Services.AddScoped<ICourseMaterialService, CourseMaterialService>();
-builder.Services.AddScoped< ICourseAccessService, CourseAccessService>();
+builder.Services.AddScoped<ICourseAccessService, CourseAccessService>();
 builder.Services.AddScoped<ITestService, TestService>();
 builder.Services.AddScoped<ITestQuestionService, TestQuestionService>();
 builder.Services.AddScoped<ITestAttemptService, TestAttemptService>();
 builder.Services.AddScoped<ITextChunkingService, TextChunkingService>();
 builder.Services.AddScoped<ICourseMaterialContentExtractor, CourseMaterialContentExtractor>();
 builder.Services.AddScoped<IAiTestGenerationService, AiTestGenerationService>();
-builder.Services.AddScoped< IHtmlLearningContentExtractor,  HtmlLearningContentExtractor>();
+builder.Services.AddScoped<IHtmlLearningContentExtractor,  HtmlLearningContentExtractor>();
+builder.Services.AddScoped<ILinkMaterialSnapshotStore, LinkMaterialSnapshotStore<ApplicationDbContext>>();
+builder.Services.AddScoped<ILinkLearningContentService, LinkLearningContentService>();
+builder.Services.AddScoped<IKnowledgeGraphGenerationService, KnowledgeGraphGenerationService>();
+builder.Services.AddScoped<IKnowledgeGraphCrossChunkRelationService, KnowledgeGraphCrossChunkRelationService>();
 
-builder.Services.AddScoped< ILinkMaterialSnapshotStore, LinkMaterialSnapshotStore<ApplicationDbContext>>();
 
-builder.Services.AddScoped< ILinkLearningContentService, LinkLearningContentService>();
+builder.Services.AddScoped<IKnowledgeGraphCrossChunkRelationValidator, KnowledgeGraphCrossChunkRelationValidator>();
+
+builder.Services.AddScoped<IKnowledgeGraphService, KnowledgeGraphService>();
+
+builder.Services.AddScoped<IKnowledgeTopicGenerationService, KnowledgeTopicGenerationService>();
+
+builder.Services.AddScoped<IKnowledgeTopicService, KnowledgeTopicService>();
+
+
+builder.Services.AddScoped<IKnowledgeConceptMatchingService, KnowledgeConceptMatchingService>();
+
+builder.Services.AddScoped<IKnowledgeGraphRelationEnrichmentService, KnowledgeGraphRelationEnrichmentService>();
+builder.Services.AddScoped<IKnowledgeGraphEditingService,  KnowledgeGraphEditingService>();
+builder.Services.AddScoped<IKnowledgeGraphSourceStateService, KnowledgeGraphSourceStateService>();
 
 
 
