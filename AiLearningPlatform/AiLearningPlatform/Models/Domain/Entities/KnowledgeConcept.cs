@@ -19,4 +19,7 @@ public sealed class KnowledgeConcept
 
     public int LastSeenRevision { get; set; }
 
+    public ICollection<QuestionKnowledgeConcept> QuestionLinks
+    { get; set; } = new List<QuestionKnowledgeConcept>();
+
 }

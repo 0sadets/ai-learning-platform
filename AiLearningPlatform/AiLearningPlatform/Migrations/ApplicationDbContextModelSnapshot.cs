@@ -789,6 +789,30 @@ namespace AiLearningPlatform.Migrations
                     b.ToTable("Questions");
                 });
 
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.QuestionKnowledgeConcept", b =>
+                {
+                    b.Property<int>("QuestionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("KnowledgeConceptId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsConfirmed")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("integer");
+
+                    b.HasKey("QuestionId", "KnowledgeConceptId");
+
+                    b.HasIndex("KnowledgeConceptId");
+
+                    b.ToTable("QuestionKnowledgeConcepts");
+                });
+
             modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.StudentAnswer", b =>
                 {
                     b.Property<int>("Id")
@@ -1282,6 +1306,25 @@ namespace AiLearningPlatform.Migrations
                     b.Navigation("Test");
                 });
 
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.QuestionKnowledgeConcept", b =>
+                {
+                    b.HasOne("AiLearningPlatform.Models.Domain.Entities.KnowledgeConcept", "KnowledgeConcept")
+                        .WithMany("QuestionLinks")
+                        .HasForeignKey("KnowledgeConceptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AiLearningPlatform.Models.Domain.Entities.Question", "Question")
+                        .WithMany("KnowledgeConceptLinks")
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("KnowledgeConcept");
+
+                    b.Navigation("Question");
+                });
+
             modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.StudentAnswer", b =>
                 {
                     b.HasOne("AiLearningPlatform.Models.Domain.Entities.Question", "Question")
@@ -1421,6 +1464,11 @@ namespace AiLearningPlatform.Migrations
                     b.Navigation("Tests");
                 });
 
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.KnowledgeConcept", b =>
+                {
+                    b.Navigation("QuestionLinks");
+                });
+
             modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.KnowledgeRelation", b =>
                 {
                     b.Navigation("Evidences");
@@ -1434,6 +1482,8 @@ namespace AiLearningPlatform.Migrations
             modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.Question", b =>
                 {
                     b.Navigation("AnswerOptions");
+
+                    b.Navigation("KnowledgeConceptLinks");
 
                     b.Navigation("StudentAnswers");
                 });

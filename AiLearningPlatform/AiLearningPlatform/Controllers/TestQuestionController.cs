@@ -92,5 +92,23 @@ namespace AiLearningPlatform.Controllers
 
             return NoContent();
         }
+
+        [HttpPut("{id:int}/knowledge-concepts")]
+        public async Task<IActionResult> ReplaceKnowledgeConceptLinks(
+            int id,
+            [FromBody] UpdateQuestionConceptLinksDto dto)
+        {
+            var conceptIds = await _questionService
+                .ReplaceKnowledgeConceptLinksAsync(
+                    id,
+                    dto.KnowledgeConceptIds,
+                    _currentUserService.UserId);
+
+            return Ok(new
+            {
+                questionId = id,
+                knowledgeConceptIds = conceptIds
+            });
+        }
     }
 }

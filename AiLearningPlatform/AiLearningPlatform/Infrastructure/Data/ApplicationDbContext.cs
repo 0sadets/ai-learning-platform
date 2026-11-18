@@ -33,6 +33,8 @@ namespace AiLearningPlatform.Infrastructure.Data
         public DbSet<KnowledgeTopic> KnowledgeTopics { get; set; }
         public DbSet<KnowledgeTopicConcept> KnowledgeTopicConcepts
         { get; set; }
+        public DbSet<QuestionKnowledgeConcept> QuestionKnowledgeConcepts
+        { get; set; }
 
         protected override void OnModelCreating(ModelBuilder builder)
         {

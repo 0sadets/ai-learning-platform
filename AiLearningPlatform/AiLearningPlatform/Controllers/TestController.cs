@@ -1,8 +1,10 @@
 ﻿using AiLearningPlatform.Models.DTOs.Tests;
+using AiLearningPlatform.Services.Implementations;
 using AiLearningPlatform.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace AiLearningPlatform.Controllers
 {
@@ -13,11 +15,29 @@ namespace AiLearningPlatform.Controllers
     {
         private readonly ITestService _testService;
         private readonly ICurrentUserService _currentUserService;
-
-        public TestController(ITestService testService, ICurrentUserService currentUserService)
+        private readonly QuestionConceptSuggestionService _suggestionService;
+        public TestController(
+            ITestService testService, 
+            ICurrentUserService currentUserService,
+            QuestionConceptSuggestionService suggestionService)
         {
             _testService = testService;
             _currentUserService = currentUserService;
+            _suggestionService = suggestionService;
+        }
+
+        [HttpPost("{id:int}/knowledge-concepts/suggest")]
+        [EnableRateLimiting("ai-generation")]
+        public async Task<IActionResult> SuggestKnowledgeConcepts(
+      int id,
+      CancellationToken cancellationToken)
+        {
+            var result = await _suggestionService.SuggestAsync(
+                id,
+                _currentUserService.UserId,
+                cancellationToken);
+
+            return Ok(result);
         }
 
         [HttpPost("~/api/courses/{courseId:int}/tests/full")]
