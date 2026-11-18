@@ -34,235 +34,145 @@ namespace AiLearningPlatform.Services.Implementations
             var safeUrl = WebUtility.HtmlEncode(invitationUrl);
 
 
+
             var html = $"""
-    <!DOCTYPE html>
-    <html lang="uk">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport"
-              content="width=device-width, initial-scale=1.0">
-        <title>Запрошення на курс iLearn</title>
-    </head>
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Запрошення на курс iLearn</title>
+</head>
 
-    <body style="
-        margin:0;
-        padding:0;
-        background-color:#f3f4f8;
-        font-family:Arial,Helvetica,sans-serif;
-        color:#111827;">
+<body style="margin:0;padding:0;background-color:#f3f5f7;font-family:Arial,Helvetica,sans-serif;color:#263445;">
 
-        <table role="presentation"
-               cellpadding="0"
-               cellspacing="0"
-               border="0"
-               width="100%"
-               style="background-color:#f3f4f8;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0"
+           width="100%" bgcolor="#f3f5f7">
+        <tr>
+            <td align="center" style="padding:36px 16px;">
 
-            <tr>
-                <td align="center"
-                    style="padding:40px 16px;">
+                <table role="presentation" cellpadding="0" cellspacing="0"
+                       border="0" width="100%"
+                       style="max-width:700px;background-color:#ffffff;border:1px solid #e4e9ee;border-radius:10px;overflow:hidden;">
 
-                    <table role="presentation"
-                           cellpadding="0"
-                           cellspacing="0"
-                           border="0"
-                           width="100%"
-                           style="
-                               max-width:560px;
-                               background-color:#ffffff;
-                               border-radius:12px;
-                               overflow:hidden;">
+                    <tr>
+                        <td style="padding:28px 42px 24px;border-bottom:1px solid #e4e9ee;">
 
-                        <!-- HEADER -->
-                        <tr>
-                            <td align="center"
-                                bgcolor="#4f46e5"
-                                style="
-                                    padding:28px 24px;
-                                    background-color:#4f46e5;">
+                            <h1 style="margin:0;font-size:27px;font-weight:700;letter-spacing:-0.7px;color:#263445;">
+                                iLearn
+                            </h1>
 
-                                <h1 style="
-                                    margin:0;
-                                    font-size:30px;
-                                    font-weight:700;
-                                    color:#ffffff;">
-                                    iLearn<span style="color:#c7d2fe;">.</span>
-                                </h1>
+                            <p style="margin:6px 0 0;font-size:12px;color:#84909b;">
+                                Навчальна платформа
+                            </p>
 
-                                <p style="
-                                    margin:8px 0 0;
-                                    font-size:13px;
-                                    color:#e0e7ff;">
-                                    Навчайся розумніше
-                                </p>
+                        </td>
+                    </tr>
 
-                            </td>
-                        </tr>
+                    <tr>
+                        <td style="padding:38px 42px 36px;">
 
-                        <!-- CONTENT -->
-                        <tr>
-                            <td style="padding:36px 32px;">
+                            <p style="margin:0 0 15px;font-size:11px;font-weight:700;letter-spacing:1px;color:#718397;">
+                                ЗАПРОШЕННЯ НА КУРС
+                            </p>
 
-                                <h2 style="
-                                    margin:0 0 20px;
-                                    font-size:23px;
-                                    line-height:1.3;
-                                    color:#111827;">
-                                    Вас запросили на курс! 🎓
-                                </h2>
+                            <h2 style="margin:0 0 26px;font-size:25px;font-weight:700;line-height:1.35;color:#263445;">
+                                Вас запросили приєднатися до курсу
+                            </h2>
 
-                                <p style="
-                                    margin:0 0 16px;
-                                    font-size:15px;
-                                    line-height:1.7;
-                                    color:#4b5563;">
-                                    Вітаємо!
-                                </p>
+                            <p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:#526171;">
+                                Вітаємо!
+                            </p>
 
-                                <p style="
-                                    margin:0 0 24px;
-                                    font-size:15px;
-                                    line-height:1.7;
-                                    color:#4b5563;">
-                                    <strong>{safeInviterName}</strong>
-                                    запрошує вас приєднатися
-                                    до навчального курсу
-                                    на платформі <strong>iLearn</strong>.
-                                </p>
+                            <p style="margin:0 0 28px;font-size:15px;line-height:1.7;color:#526171;">
+                                Викладач <strong style="color:#263445;">{safeInviterName}</strong>
+                                запрошує вас приєднатися до навчального курсу
+                                на платформі <strong style="color:#263445;">iLearn</strong>.
+                            </p>
 
-                                <!-- COURSE CARD -->
-                                <table role="presentation"
-                                       width="100%"
-                                       cellpadding="0"
-                                       cellspacing="0"
-                                       border="0"
-                                       style="
-                                           background-color:#f5f4ff;
-                                           border-radius:8px;">
+                            <table role="presentation" cellpadding="0"
+                                   cellspacing="0" border="0" width="100%"
+                                   style="background-color:#f6f8fa;border:1px solid #e4e9ee;border-radius:6px;">
+                                <tr>
+                                    <td style="padding:22px 25px;">
 
-                                    <tr>
-                                        <td style="padding:20px 24px;">
+                                        <p style="margin:0 0 9px;font-size:11px;font-weight:700;letter-spacing:0.7px;color:#718397;">
+                                            НАЗВА КУРСУ
+                                        </p>
 
-                                            <p style="
-                                                margin:0 0 8px;
-                                                font-size:11px;
-                                                font-weight:700;
-                                                letter-spacing:1px;
-                                                color:#6b7280;">
-                                                НАЗВА КУРСУ
-                                            </p>
+                                        <p style="margin:0;font-size:18px;font-weight:600;line-height:1.5;color:#263445;">
+                                            {safeCourseTitle}
+                                        </p>
 
-                                            <p style="
-                                                margin:0;
-                                                font-size:18px;
-                                                font-weight:600;
-                                                line-height:1.5;
-                                                color:#312e81;">
-                                                {safeCourseTitle}
-                                            </p>
+                                    </td>
+                                </tr>
+                            </table>
 
-                                        </td>
-                                    </tr>
-                                </table>
+                            <table role="presentation" cellpadding="0"
+                                   cellspacing="0" border="0"
+                                   style="margin:30px 0 20px;">
+                                <tr>
+                                    <td bgcolor="#344b63"
+                                        style="background-color:#344b63;border-radius:6px;">
 
-                                <!-- BUTTON -->
-                                <table role="presentation"
-                                       cellpadding="0"
-                                       cellspacing="0"
-                                       border="0"
-                                       align="center"
-                                       style="margin:30px auto;">
+                                        <a href="{safeUrl}"
+                                           target="_blank"
+                                           style="display:inline-block;padding:15px 27px;font-size:14px;font-weight:600;line-height:1.4;color:#ffffff;text-decoration:none;">
+                                            Переглянути запрошення
+                                        </a>
 
-                                    <tr>
-                                        <td align="center"
-                                            bgcolor="#4f46e5"
-                                            style="
-                                                border-radius:8px;
-                                                background-color:#4f46e5;">
+                                    </td>
+                                </tr>
+                            </table>
 
-                                            <a href="{safeUrl}"
-                                               target="_blank"
-                                               style="
-                                                   display:inline-block;
-                                                   padding:15px 28px;
-                                                   color:#ffffff;
-                                                   font-size:15px;
-                                                   font-weight:600;
-                                                   text-decoration:none;">
-                                                Переглянути запрошення 
-                                            </a>
+                            <p style="margin:0 0 28px;font-size:13px;line-height:1.7;color:#718397;">
+                                Перейдіть за посиланням, щоб переглянути курс
+                                та прийняти запрошення.
+                            </p>
 
-                                        </td>
-                                    </tr>
-                                </table>
+                            <table role="presentation" width="100%"
+                                   cellpadding="0" cellspacing="0" border="0">
+                                <tr>
+                                    <td style="border-top:1px solid #e4e9ee;padding-top:22px;">
 
-                                <p style="
-                                    margin:0 0 24px;
-                                    font-size:13px;
-                                    line-height:1.7;
-                                    text-align:center;
-                                    color:#6b7280;">
-                                    Перейдіть за посиланням,
-                                    щоб переглянути курс
-                                    та прийняти запрошення.
-                                </p>
+                                        <p style="margin:0;font-size:12px;line-height:1.7;color:#84909b;">
+                                            Якщо ви не очікували цього запрошення,
+                                            просто проігноруйте цей лист.
+                                        </p>
 
-                                <hr style="
-                                    border:0;
-                                    border-top:1px solid #e5e7eb;
-                                    margin:24px 0;">
+                                    </td>
+                                </tr>
+                            </table>
 
-                                <p style="
-                                    margin:0;
-                                    font-size:12px;
-                                    line-height:1.7;
-                                    color:#9ca3af;">
-                                    Якщо ви не очікували цього
-                                    запрошення, просто
-                                    проігноруйте цей лист.
-                                </p>
+                        </td>
+                    </tr>
 
-                            </td>
-                        </tr>
+                    <tr>
+                        <td align="center" bgcolor="#fafbfc"
+                            style="padding:24px;background-color:#fafbfc;border-top:1px solid #e4e9ee;">
 
-                        <!-- FOOTER -->
-                        <tr>
-                            <td align="center"
-                                bgcolor="#f9fafb"
-                                style="
-                                    padding:22px 24px;
-                                    background-color:#f9fafb;
-                                    border-top:1px solid #f3f4f6;">
+                            <p style="margin:0 0 8px;font-size:12px;color:#84909b;">
+                                © iLearn · Інтелектуальна навчальна платформа
+                            </p>
 
-                                <p style="
-                                    margin:0 0 8px;
-                                    font-size:12px;
-                                    color:#6b7280;">
-                                    © iLearn · Інтелектуальна
-                                    навчальна платформа
-                                </p>
+                            <a href="https://ilearn.pp.ua"
+                               target="_blank"
+                               style="font-size:12px;color:#344b63;text-decoration:none;">
+                                ilearn.pp.ua
+                            </a>
 
-                                <a href="https://ilearn.pp.ua"
-                                   style="
-                                       font-size:12px;
-                                       color:#4f46e5;
-                                       text-decoration:none;">
-                                    ilearn.pp.ua
-                                </a>
+                        </td>
+                    </tr>
 
-                            </td>
-                        </tr>
+                </table>
 
-                    </table>
+            </td>
+        </tr>
+    </table>
 
-                </td>
-            </tr>
-
-        </table>
-
-    </body>
-    </html>
-    """;
+</body>
+</html>
+""";
 
             var requestBody = new
             {
