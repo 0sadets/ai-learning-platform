@@ -982,11 +982,14 @@ public sealed class KnowledgeGraphGenerationService
 
 
         return new KnowledgeGraphGenerationResultDto(
-            graph.Id,
-            concepts.Count,
-            totalRelationsCount,
-            evidenceCount,
-            chunks.Count);
+        graph.Id,
+        concepts.Count,
+        totalRelationsCount,
+        evidenceCount,
+        chunks.Count)
+        {
+            GenerationMode = compactMode ? "Compact" : "Detailed"
+        };
 
     }
 
