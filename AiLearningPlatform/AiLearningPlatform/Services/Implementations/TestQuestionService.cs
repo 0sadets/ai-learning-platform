@@ -6,6 +6,8 @@ using AiLearningPlatform.Services.Implementations.Helpers;
 using AiLearningPlatform.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using AiLearningPlatform.Services.Implementations.Helpers;
+using AiLearningPlatform.Infrastructure.Data;
+using AiLearningPlatform.Models.Domain.Enums;
 
 namespace AiLearningPlatform.Services.Implementations
 {
@@ -17,18 +19,68 @@ namespace AiLearningPlatform.Services.Implementations
         private readonly IRepository<TestAttempt> _attemptRepository;
         private readonly IRepository<CourseMaterial> _materialRepository;
 
+        private readonly QuestionConceptBindingService _conceptBindingService;
+
         public TestQuestionService(
             IRepository<Test> testRepository,
             IRepository<Question> questionRepository,
             IRepository<AnswerOption> optionRepository,
             IRepository<TestAttempt> attemptRepository,
-            IRepository<CourseMaterial> materialRepository)
+            IRepository<CourseMaterial> materialRepository,
+       
+            QuestionConceptBindingService conceptBindingService)
         {
             _testRepository = testRepository;
             _questionRepository = questionRepository;
             _optionRepository = optionRepository;
             _attemptRepository = attemptRepository;
             _materialRepository = materialRepository;
+       
+            _conceptBindingService = conceptBindingService;
+        }
+
+        public async Task<List<int>> ReplaceKnowledgeConceptLinksAsync(
+            int questionId,
+            IReadOnlyCollection<int> conceptIds,
+            int currentUserId)
+        {
+            var question = await _questionRepository
+                .Query()
+                .Include(x => x.KnowledgeConceptLinks)
+                .FirstOrDefaultAsync(x => x.Id == questionId);
+
+            if (question == null)
+            {
+                throw new KeyNotFoundException(
+                    "Питання не знайдено.");
+            }
+
+            var test = await GetOwnedTestAsync(
+                question.TestId,
+                currentUserId);
+
+            if (test.Course.IsArchived || test.IsArchived)
+            {
+                throw new InvalidOperationException(
+                    "Не можна змінювати прив'язки архівованого тесту " +
+                    "або курсу.");
+            }
+
+            await _conceptBindingService.ValidateForCourseAsync(
+                test.CourseId,
+                conceptIds);
+
+            _conceptBindingService.ReplaceWithManualLinks(
+                question,
+                conceptIds);
+
+            await _questionRepository.SaveAsync();
+
+            return question.KnowledgeConceptLinks
+                .Where(x => x.IsConfirmed)
+                .Select(x => x.KnowledgeConceptId)
+                .OrderBy(x => x)
+                .ToList();
         }
 
         //REORDER 
@@ -135,6 +187,7 @@ namespace AiLearningPlatform.Services.Implementations
             var question = await _questionRepository
                 .Query()
                 .Include(x => x.AnswerOptions)
+                .Include(x => x.KnowledgeConceptLinks)
                 .FirstOrDefaultAsync(x => x.Id == questionId);
 
             if (question == null)
@@ -146,6 +199,13 @@ namespace AiLearningPlatform.Services.Implementations
 
             EnsureEditable(test);
             await EnsureNoAttemptsAsync(test.Id);
+
+            if (dto.KnowledgeConceptIds != null)
+            {
+                await _conceptBindingService.ValidateForCourseAsync(
+                    test.CourseId,
+                    dto.KnowledgeConceptIds);
+            }
 
             var newOptions = BuildOptions(dto.AnswerOptions);
 
@@ -169,7 +229,12 @@ namespace AiLearningPlatform.Services.Implementations
             {
                 question.AnswerOptions.Add(option);
             }
-
+            if (dto.KnowledgeConceptIds != null)
+            {
+                _conceptBindingService.ReplaceWithManualLinks(
+                    question,
+                    dto.KnowledgeConceptIds);
+            }
             await _questionRepository.SaveAsync();
 
             return MapToDto(question);
@@ -184,6 +249,7 @@ namespace AiLearningPlatform.Services.Implementations
                 .Query()
                 .AsNoTracking()
                 .Include(x => x.AnswerOptions)
+                .Include(x => x.KnowledgeConceptLinks)
                 .FirstOrDefaultAsync(x => x.Id == questionId);
 
             if (question == null)
@@ -206,6 +272,7 @@ namespace AiLearningPlatform.Services.Implementations
                 .Query()
                 .AsNoTracking()
                 .Include(x => x.AnswerOptions)
+                .Include(x => x.KnowledgeConceptLinks)
                 .Where(x => x.TestId == testId)
                 .OrderBy(x => x.Order)
                 .ToListAsync();
@@ -218,16 +285,14 @@ namespace AiLearningPlatform.Services.Implementations
             int testId,
             CreateQuestionDto dto,
             int currentUserId)
-        {
-            // 1. Отримуємо тест і перевіряємо власника
+        { 
             var test = await GetOwnedTestAsync(
                 testId,
                 currentUserId);
 
             EnsureEditable(test);
             await EnsureNoAttemptsAsync(testId);
-
-            // 2. Готуємо і валідуємо варіанти відповідей
+             
             var options = BuildOptions(dto.AnswerOptions);
 
             TestQuestionValidator.Validate(
@@ -236,7 +301,10 @@ namespace AiLearningPlatform.Services.Implementations
                 dto.Points,
                 options);
 
-            // 3. Отримуємо джерело, якщо воно вказане
+            await _conceptBindingService.ValidateForCourseAsync(
+                test.CourseId,
+                dto.KnowledgeConceptIds);
+
             var sourceMaterials =
                 new Dictionary<int, CourseMaterial>();
 
@@ -258,21 +326,18 @@ namespace AiLearningPlatform.Services.Implementations
 
                 sourceMaterials.Add(material.Id, material);
             }
-
-            // 4. Перевіряємо метадані джерела
+             
             var source = QuestionSourceHelper.Validate(
                 dto,
                 sourceMaterials,
                 questionNumber: 1);
-
-            // 5. Визначаємо порядок нового питання
+             
             var maxOrder = await _questionRepository
                 .Query()
                 .Where(x => x.TestId == testId)
                 .Select(x => (int?)x.Order)
                 .MaxAsync() ?? 0;
-
-            // 6. Створюємо питання разом із джерелом
+             
             var question = new Question
             {
                 TestId = testId,
@@ -288,10 +353,19 @@ namespace AiLearningPlatform.Services.Implementations
                 SourceMaterialId = source.MaterialId,
                 SourceMaterialTitle = source.Title,
                 SourceChunkIndex = source.ChunkIndex,
-                SourceExcerpt = source.Excerpt
+                SourceExcerpt = source.Excerpt,
+                KnowledgeConceptLinks = (
+                    dto.KnowledgeConceptIds ?? new List<int>())
+                    .Select(conceptId => new QuestionKnowledgeConcept
+                    {
+                        KnowledgeConceptId = conceptId,
+                        Source = QuestionConceptLinkSource.Manual,
+                        IsConfirmed = true,
+                        CreatedAtUtc = DateTime.UtcNow
+                    })
+                    .ToList()
             };
-
-            // 7. Зберігаємо питання
+             
             await _questionRepository.AddAsync(question);
             await _questionRepository.SaveAsync();
 
@@ -387,6 +461,11 @@ namespace AiLearningPlatform.Services.Implementations
                 SourceMaterialTitle = question.SourceMaterialTitle,
                 SourceChunkIndex = question.SourceChunkIndex,
                 SourceExcerpt = question.SourceExcerpt,
+                KnowledgeConceptIds = question.KnowledgeConceptLinks
+                    .Where(x => x.IsConfirmed)
+                    .Select(x => x.KnowledgeConceptId)
+                    .OrderBy(x => x)
+                    .ToList(),
 
                 AnswerOptions = question.AnswerOptions
                     .OrderBy(x => x.Order)

@@ -29,6 +29,8 @@ namespace AiLearningPlatform.Models.DTOs.TestQuestions
         public int? SourceChunkIndex { get; set; }
 
         public string? SourceExcerpt { get; set; }
+        public List<int> KnowledgeConceptIds { get; set; } = new();
+
 
     }
 }

@@ -16,15 +16,17 @@ namespace AiLearningPlatform.Models.DTOs.TestQuestions
         public QuestionType Type { get; set; }
 
         [Range(
-        1,
-        int.MaxValue,
-        ErrorMessage = "Кількість балів повинна бути більшою за нуль."
-    )]
+            1,
+            int.MaxValue,
+            ErrorMessage = "Кількість балів повинна бути більшою за нуль."
+        )]
         public int Points { get; set; } = 1;
 
         [Required]
         [MinLength(2)]
         public List<CreateAnswerOptionDto> AnswerOptions
         { get; set; } = new();
+
+        public List<int>? KnowledgeConceptIds { get; set; }
     }
 }

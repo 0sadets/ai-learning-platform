@@ -50,5 +50,7 @@ namespace AiLearningPlatform.Models.DTOs.TestQuestions
         [StringLength(1000)]
         public string? SourceExcerpt { get; set; }
 
+        public List<int> KnowledgeConceptIds { get; set; } = new();
+
     }
 }

@@ -224,45 +224,80 @@ public sealed class KnowledgeTopicGenerationService
                 "AI-модель для генерації тем не налаштована.");
         }
 
-        var request = new LlmGenerationRequest(
-            ModelKey: modelKey,
-            SystemPrompt: TopicGenerationSystemPrompt,
-            UserPrompt:
-                "Побудуй навчальні теми для переданого графа. " +
-                "Поверни лише підтверджене тематичне " +
-                "групування понять:\n" +
-                JsonSerializer.Serialize(input, JsonOptions),
-            MaxOutputTokens: 4500,
-            ResponseFormat: BuildResponseFormat(conceptIds));
+        var inputJson = JsonSerializer.Serialize(input, JsonOptions);
 
-        var response = await _llmService.GenerateAsync(
-            request,
-            cancellationToken);
+        var userPrompt =
+            "Побудуй навчальні теми для переданого графа. " +
+            "Поверни лише підтверджене тематичне " +
+            "групування понять:\n" + inputJson;
 
-        LlmTopicGenerationResponse? generated;
+        LlmTopicGenerationResponse? generated = null;
 
-        try
+        for (var attempt = 0; attempt < 2; attempt++)
         {
-            generated =
-                JsonSerializer.Deserialize<LlmTopicGenerationResponse>(
-                    response.Content,
-                    JsonOptions);
-        }
-        catch (JsonException ex)
-        {
-            throw new InvalidOperationException(
-                "AI повернула некоректну структуру навчальних тем.",
-                ex);
-        }
+            var request = new LlmGenerationRequest(
+                ModelKey: modelKey,
+                SystemPrompt: TopicGenerationSystemPrompt,
+                UserPrompt: userPrompt,
+                MaxOutputTokens: 4500,
+                ResponseFormat: BuildResponseFormat(conceptIds));
 
-        if (generated?.Topics == null)
-        {
-            throw new InvalidOperationException(
-                "AI не повернула список навчальних тем.");
+            var response = await _llmService.GenerateAsync(
+                request,
+                cancellationToken);
+
+            try
+            {
+                generated = JsonSerializer.Deserialize<
+                    LlmTopicGenerationResponse>(
+                        response.Content,
+                        JsonOptions);
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidOperationException(
+                    "AI повернула некоректну структуру навчальних тем.",
+                    ex);
+            }
+
+            if (generated?.Topics == null)
+            {
+                throw new InvalidOperationException(
+                    "AI не повернула список навчальних тем.");
+            }
+
+            var coveredIds = generated.Topics
+                .Where(x => x != null && x.ConceptIds != null)
+                .SelectMany(x => x.ConceptIds)
+                .ToHashSet();
+
+            var missingIds = conceptIds
+                .Except(coveredIds)
+                .OrderBy(x => x)
+                .ToArray();
+
+            if (missingIds.Length == 0 || attempt == 1)
+                break;
+
+            _logger.LogWarning(
+                "Topic generation missed concepts. " +
+                "CourseId={CourseId}, MissingIds={MissingIds}",
+                courseId,
+                string.Join(", ", missingIds));
+
+            userPrompt =
+                "Попередня генерація пропустила поняття: " +
+                string.Join(", ", missingIds) + ".\n" +
+                "Повторно сформуй ПОВНИЙ список навчальних тем. " +
+                "Обов'язково включи всі ID понять із вхідного графа " +
+                "щонайменше в одну змістовно відповідну тему. " +
+                "Поверни всі теми, а не лише виправлення. " +
+                "Не додавай поняття до випадкових тем.\n" +
+                "Вхідний граф:\n" + inputJson;
         }
 
         var topicDrafts = ValidateTopics(
-            generated.Topics,
+            generated!.Topics,
             conceptIdSet);
 
         await using var transaction =

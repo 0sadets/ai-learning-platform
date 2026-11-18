@@ -14,7 +14,7 @@ namespace AiLearningPlatform.Models.Domain.Entities
         public int Points { get; set; } = 1;
 
         public int Order { get; set; }
-        // AI та джерела
+      
         public bool IsAiGenerated { get; set; } = false;
 
         public int? SourceMaterialId { get; set; }
@@ -25,12 +25,14 @@ namespace AiLearningPlatform.Models.Domain.Entities
 
         public string? SourceExcerpt { get; set; }
 
-        // Navigation properties
         public Test Test { get; set; } = null!;
         public ICollection<AnswerOption> AnswerOptions { get; set; }
             = new List<AnswerOption>();
 
         public ICollection<StudentAnswer> StudentAnswers { get; set; }
             = new List<StudentAnswer>();
+
+        public ICollection<QuestionKnowledgeConcept> KnowledgeConceptLinks
+        { get; set; } = new List<QuestionKnowledgeConcept>();
     }
 }

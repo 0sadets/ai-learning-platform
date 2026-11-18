@@ -225,8 +225,8 @@ builder.Services.AddScoped<IKnowledgeConceptMatchingService, KnowledgeConceptMat
 builder.Services.AddScoped<IKnowledgeGraphRelationEnrichmentService, KnowledgeGraphRelationEnrichmentService>();
 builder.Services.AddScoped<IKnowledgeGraphEditingService,  KnowledgeGraphEditingService>();
 builder.Services.AddScoped<IKnowledgeGraphSourceStateService, KnowledgeGraphSourceStateService>();
-
-
+builder.Services.AddScoped<QuestionConceptBindingService>();
+builder.Services.AddScoped<QuestionConceptSuggestionService>();
 
 
 

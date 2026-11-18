@@ -4,6 +4,11 @@ namespace AiLearningPlatform.Services.Interfaces
 {
     public interface ITestQuestionService
     {
+
+        Task<List<int>> ReplaceKnowledgeConceptLinksAsync(
+            int questionId,
+            IReadOnlyCollection<int> conceptIds,
+            int currentUserId);
         Task<QuestionDto> CreateAsync(
             int testId,
             CreateQuestionDto dto,

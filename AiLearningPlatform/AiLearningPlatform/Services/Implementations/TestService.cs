@@ -22,6 +22,7 @@ namespace AiLearningPlatform.Services.Implementations
         private readonly IRepository<TestAttempt> _attemptRepository;
         private readonly ApplicationDbContext _context;
         private readonly IRepository<CourseMaterial> _materialRepository;
+        private readonly QuestionConceptBindingService _conceptBindingService;
         public TestService(
             IRepository<Test> testRepository,
             IRepository<Course> courseRepository,
@@ -30,7 +31,8 @@ namespace AiLearningPlatform.Services.Implementations
             IRepository<AnswerOption> optionRepository,
             IRepository<TestAttempt> attemptRepository,
             ApplicationDbContext context,
-            IRepository<CourseMaterial> materialRepository)
+            IRepository<CourseMaterial> materialRepository,
+            QuestionConceptBindingService conceptBindingService)
         {
             _testRepository = testRepository;
             _courseRepository = courseRepository;
@@ -42,24 +44,20 @@ namespace AiLearningPlatform.Services.Implementations
 
             _context = context;
             _materialRepository = materialRepository;
+            _conceptBindingService = conceptBindingService;
         }
-        // збереження повної чернетки
         public async Task<TestDto> SaveDraftAsync(
             int testId,
             SaveFullTestDto dto,
             int currentUserId)
         {
-            // 1. Перевіряємо всі нові дані до змін у БД
             ValidateFullTest(dto);
 
-            //var newQuestions = BuildQuestions(dto.Questions);
 
-            // 2. Починаємо транзакцію
             await using var transaction =
                 await _context.Database.BeginTransactionAsync(
                     IsolationLevel.Serializable);
 
-            // 3. Отримуємо існуючий тест
             var test = await _testRepository
                 .Query()
                 .AsSplitQuery()
@@ -72,7 +70,6 @@ namespace AiLearningPlatform.Services.Implementations
                 throw new KeyNotFoundException(
                     "Тест не знайдено");
 
-            // 4. Перевіряємо доступ
             EnsureOwner(test.Course, currentUserId);
             EnsureEditable(test);
 
@@ -80,7 +77,6 @@ namespace AiLearningPlatform.Services.Implementations
                 throw new InvalidOperationException(
                     "Не можна змінювати тест архівованого курсу");
 
-            // 5. Захищаємо вже створені спроби
             var hasAttempts = await _attemptRepository
                 .Query()
                 .AnyAsync(x => x.TestId == testId);
@@ -89,21 +85,20 @@ namespace AiLearningPlatform.Services.Implementations
                 throw new InvalidOperationException(
                     "Не можна змінювати тест, " +
                     "для якого вже існують спроби проходження");
-
-
-            // Перевіряємо всі джерела питань
-            var sourceMaterials = await LoadSourceMaterialsAsync(
+            
+            await _conceptBindingService.ValidateQuestionsAsync(
                 test.CourseId,
                 dto.Questions);
 
-            // Формуємо новий список з урахуванням
-            // метаданих AI-генерації
+            var sourceMaterials = await LoadSourceMaterialsAsync(
+                test.CourseId,
+                dto.Questions);
+             
             var newQuestions = BuildQuestions(
                 dto.Questions,
                 sourceMaterials);
 
 
-            // 6. Оновлюємо налаштування
             test.Title = dto.Title.Trim();
             test.Description = dto.Description?.Trim();
 
@@ -112,7 +107,6 @@ namespace AiLearningPlatform.Services.Implementations
 
             test.UpdatedAt = DateTime.UtcNow;
 
-            // 7. Видаляємо старі варіанти та питання
             foreach (var oldQuestion in test.Questions.ToList())
             {
                 foreach (var oldOption in oldQuestion.AnswerOptions.ToList())
@@ -123,7 +117,6 @@ namespace AiLearningPlatform.Services.Implementations
                 _questionRepository.Delete(oldQuestion);
             }
 
-            // 8. Додаємо повний новий список питань
             foreach (var newQuestion in newQuestions)
             {
                 newQuestion.TestId = test.Id;
@@ -131,41 +124,37 @@ namespace AiLearningPlatform.Services.Implementations
                 await _questionRepository.AddAsync(newQuestion);
             }
 
-            // 9. Зберігаємо всі зміни атомарно
             await _testRepository.SaveAsync();
 
             await transaction.CommitAsync();
 
-            // 10. Отримуємо актуальний тест з БД
             return await GetByIdAsync(testId, currentUserId);
         }
-        // створення тесту повне
         public async Task<TestDto> CreateFullAsync(
             int courseId,
             SaveFullTestDto dto,
             int currentUserId)
         {
-            // 1. Перевіряємо курс і права власника
             var course = await GetCourseAsync(courseId);
 
             EnsureOwner(course, currentUserId);
 
-            // 2. Валідуємо налаштування
             ValidateFullTest(dto);
 
+            await _conceptBindingService.ValidateQuestionsAsync(
+                courseId,
+                dto.Questions);
 
-            // 3. Перевіряємо джерела в межах цього курсу
+
             var sourceMaterials = await LoadSourceMaterialsAsync(
                 courseId,
                 dto.Questions);
 
-            // 4. Формуємо та валідуємо питання
             var questions = BuildQuestions(
                 dto.Questions,
                 sourceMaterials);
 
 
-            // 5. Створюємо тест у пам'яті
             var test = new Test
             {
                 CourseId = courseId,
@@ -183,9 +172,7 @@ namespace AiLearningPlatform.Services.Implementations
 
                 Questions = questions
             };
-
-            // 6. Зберігаємо весь граф сутностей
-            // в одній транзакції
+             
             await using var transaction =
                 await _context.Database.BeginTransactionAsync();
 
@@ -194,8 +181,7 @@ namespace AiLearningPlatform.Services.Implementations
             await _testRepository.SaveAsync();
 
             await transaction.CommitAsync();
-
-            // 7. Повертаємо створений тест
+             
             return MapToDto(test);
         }
 
@@ -795,7 +781,18 @@ namespace AiLearningPlatform.Services.Implementations
                     SourceMaterialId = source.MaterialId,
                     SourceMaterialTitle = source.Title,
                     SourceChunkIndex = source.ChunkIndex,
-                    SourceExcerpt = source.Excerpt
+                    SourceExcerpt = source.Excerpt,
+
+                    KnowledgeConceptLinks = (
+                        dto.KnowledgeConceptIds ?? new List<int>())
+                        .Select(conceptId => new QuestionKnowledgeConcept
+                        {
+                            KnowledgeConceptId = conceptId,
+                            Source = QuestionConceptLinkSource.Manual,
+                            IsConfirmed = true,
+                            CreatedAtUtc = DateTime.UtcNow
+                        })
+                        .ToList()
                 });
             }
 
