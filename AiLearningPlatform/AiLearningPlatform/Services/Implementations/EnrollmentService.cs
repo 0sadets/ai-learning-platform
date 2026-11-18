@@ -16,17 +16,19 @@ namespace AiLearningPlatform.Services.Implementations
         private readonly IRepository<Course> _courseRepository;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly ICurrentUserService _currentUser;
-
+        private readonly IFileStorageService _fileStorageService;
         public EnrollmentService(
             IRepository<Enrollment> enrollmentRepository,
             IRepository<Course> courseRepository,
             UserManager<ApplicationUser> userManager,
-            ICurrentUserService currentUser)
+            ICurrentUserService currentUser,
+            IFileStorageService fileStorageService)
         {
             _enrollmentRepository = enrollmentRepository;
             _courseRepository = courseRepository;
             _userManager = userManager;
             _currentUser = currentUser;
+            _fileStorageService = fileStorageService;
         }
 
         public async Task JoinPublicCourseAsync(int courseId)
@@ -161,8 +163,8 @@ namespace AiLearningPlatform.Services.Implementations
                 .ToListAsync();
 
             return enrollments
-                .Select(x => MapCourse(x.Course))
-                .ToList();
+            .Select(x => MapCourse(x.Course, userId))
+            .ToList();
         }
 
         public async Task RemoveEnrollmentAsync(
@@ -227,7 +229,7 @@ namespace AiLearningPlatform.Services.Implementations
             };
         }
 
-        private static CourseDto MapCourse(Course course)
+        private CourseDto MapCourse(Course course, int userId)
         {
             return new CourseDto
             {
@@ -238,7 +240,15 @@ namespace AiLearningPlatform.Services.Implementations
                 CreatedByUserName =
                     $"{course.CreatedByUser.FirstName} {course.CreatedByUser.LastName}",
                 CreatedAt = course.CreatedAt,
-                IsArchived = course.IsArchived
+                IsArchived = course.IsArchived,
+                Visibility = course.Visibility,
+
+                ImageUrl = !string.IsNullOrEmpty(course.ImageStorageKey)
+                    ? _fileStorageService.GetPresignedUrl(course.ImageStorageKey)
+                    : null,
+
+                IsEnrolled = true,
+                IsOwner = course.CreatedByUserId == userId
             };
         }
 
