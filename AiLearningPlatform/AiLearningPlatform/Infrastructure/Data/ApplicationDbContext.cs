@@ -35,6 +35,7 @@ namespace AiLearningPlatform.Infrastructure.Data
         { get; set; }
         public DbSet<QuestionKnowledgeConcept> QuestionKnowledgeConcepts
         { get; set; }
+        public DbSet<TestAttemptConceptAssessment> TestAttemptConceptAssessments { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder builder)
         {

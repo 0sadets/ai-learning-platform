@@ -21,8 +21,7 @@ public sealed class KnowledgeGraphGenerationService
     private const int MaxChunks = 12;
     private const int MaxCompactConcepts = 48;
 
-    private readonly IKnowledgeGraphCrossChunkRelationValidator
-        _crossChunkRelationValidator;
+    private readonly IKnowledgeGraphCrossChunkRelationValidator _crossChunkRelationValidator;
 
     private readonly ApplicationDbContext _db;
     private readonly IRepository<CourseMaterial> _materialRepository;

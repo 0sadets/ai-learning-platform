@@ -227,7 +227,7 @@ builder.Services.AddScoped<IKnowledgeGraphEditingService,  KnowledgeGraphEditing
 builder.Services.AddScoped<IKnowledgeGraphSourceStateService, KnowledgeGraphSourceStateService>();
 builder.Services.AddScoped<QuestionConceptBindingService>();
 builder.Services.AddScoped<QuestionConceptSuggestionService>();
-
+builder.Services.AddScoped<IStudentKnowledgeAnalyticsService, StudentKnowledgeAnalyticsService>();
 
 
 builder.Services.AddHttpClient<

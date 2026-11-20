@@ -918,6 +918,9 @@ namespace AiLearningPlatform.Migrations
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("KnowledgeAssessmentsCaptured")
+                        .HasColumnType("boolean");
+
                     b.Property<int?>("MaxScore")
                         .HasColumnType("integer");
 
@@ -951,6 +954,51 @@ namespace AiLearningPlatform.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("TestAttempts");
+                });
+
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.TestAttemptConceptAssessment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("GraphRevision")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsAnswered")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsCorrect")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("KnowledgeConceptId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("LinkedConceptsCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("QuestionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("QuestionPoints")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TestAttemptId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KnowledgeConceptId", "TestAttemptId");
+
+                    b.HasIndex("TestAttemptId", "QuestionId", "KnowledgeConceptId")
+                        .IsUnique();
+
+                    b.ToTable("TestAttemptConceptAssessments");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<int>", b =>
@@ -1391,6 +1439,15 @@ namespace AiLearningPlatform.Migrations
                     b.Navigation("Test");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("AiLearningPlatform.Models.Domain.Entities.TestAttemptConceptAssessment", b =>
+                {
+                    b.HasOne("AiLearningPlatform.Models.Domain.Entities.TestAttempt", null)
+                        .WithMany()
+                        .HasForeignKey("TestAttemptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<int>", b =>
