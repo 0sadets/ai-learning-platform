@@ -8,4 +8,7 @@ public sealed record KnowledgeGraphGenerationResultDto(
     int ConceptsCount,
     int RelationsCount,
     int EvidencesCount,
-    int ProcessedChunksCount);
+    int ProcessedChunksCount)
+{
+    public string GenerationMode { get; init; } = "Detailed";
+};

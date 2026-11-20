@@ -435,6 +435,9 @@ namespace AiLearningPlatform.Services.Implementations
                 .Include(x => x.Test)
                     .ThenInclude(t => t.Questions)
                         .ThenInclude(q => q.AnswerOptions)
+                .Include(x => x.Test)
+                    .ThenInclude(t => t.Questions)
+                        .ThenInclude(q => q.KnowledgeConceptLinks)
                 .FirstOrDefaultAsync(x => x.Id == attemptId);
 
             if (attempt == null)
@@ -475,6 +478,8 @@ namespace AiLearningPlatform.Services.Implementations
 
             var score = 0;
             var maxScore = 0;
+
+            var answerResults = new Dictionary<int, bool>();
 
             foreach (var question in questions)
             {
@@ -548,6 +553,8 @@ namespace AiLearningPlatform.Services.Implementations
                     .ToHashSet()
                     .SetEquals(correctOptionIds);
 
+                answerResults[question.Id] = isCorrect;
+
                 if (isCorrect)
                     score = checked(score + question.Points);
 
@@ -579,6 +586,56 @@ namespace AiLearningPlatform.Services.Implementations
 
             attempt.CompletedAt = DateTime.UtcNow;
             attempt.Status = TestAttemptStatus.Completed;
+
+            var graphRevision = await _context
+                .Set<CourseKnowledgeGraph>()
+                .AsNoTracking()
+                .Where(x => x.CourseId == attempt.Test.CourseId)
+                .Select(x => (int?)x.Revision)
+                .FirstOrDefaultAsync();
+
+            var assessments =
+                new List<TestAttemptConceptAssessment>();
+
+            foreach (var question in questions)
+            {
+                var conceptIds = question.KnowledgeConceptLinks
+                    .Where(x => x.IsConfirmed)
+                    .Select(x => x.KnowledgeConceptId)
+                    .Distinct()
+                    .ToArray();
+
+                if (conceptIds.Length == 0)
+                    continue;
+
+                var isAnswered = answerResults.TryGetValue(
+                    question.Id,
+                    out var isCorrect);
+
+                foreach (var conceptId in conceptIds)
+                {
+                    assessments.Add(new TestAttemptConceptAssessment
+                    {
+                        TestAttemptId = attempt.Id,
+                        QuestionId = question.Id,
+                        KnowledgeConceptId = conceptId,
+
+                        QuestionPoints = question.Points,
+                        LinkedConceptsCount = conceptIds.Length,
+
+                        IsAnswered = isAnswered,
+                        IsCorrect = isAnswered && isCorrect,
+
+                        GraphRevision = graphRevision,
+                        CreatedAtUtc = attempt.CompletedAt.Value
+                    });
+                }
+            }
+
+            _context.Set<TestAttemptConceptAssessment>()
+                .AddRange(assessments);
+
+            attempt.KnowledgeAssessmentsCaptured = true;
 
             await _attemptRepository.SaveAsync();
 

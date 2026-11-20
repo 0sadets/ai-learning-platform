@@ -16,6 +16,7 @@
         public int? Score { get; set; }
         public int? MaxScore { get; set; }
         public decimal? Percentage { get; set; }
+        public bool KnowledgeAssessmentsCaptured { get; set; }
 
         public Test Test { get; set; } = null!;
 
