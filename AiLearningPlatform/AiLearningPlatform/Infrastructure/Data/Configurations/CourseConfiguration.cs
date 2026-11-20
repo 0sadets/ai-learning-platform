@@ -15,6 +15,12 @@ namespace AiLearningPlatform.Infrastructure.Data.Configurations
                 .IsRequired()
                 .HasMaxLength(200);
 
+            builder.Property(c => c.SeedKey)
+                .HasMaxLength(100);
+
+            builder.HasIndex(c => c.SeedKey)
+                .IsUnique();
+
             builder.Property(c => c.Description)
                 .HasMaxLength(2000);
 
