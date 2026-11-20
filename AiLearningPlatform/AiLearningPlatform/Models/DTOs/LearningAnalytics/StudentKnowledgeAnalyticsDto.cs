@@ -32,6 +32,8 @@ public sealed class StudentKnowledgeSummaryDto
     public int CompletedTests { get; set; }
     public int CompletedAttempts { get; set; }
     public int ExcludedLatestAttempts { get; set; }
+
+    public int PreliminaryConceptsNeedingReview { get; set; }
 }
 
 public sealed class ConceptMasteryDto

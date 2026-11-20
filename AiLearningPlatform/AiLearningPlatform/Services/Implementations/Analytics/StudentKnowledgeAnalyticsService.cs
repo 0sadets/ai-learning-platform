@@ -3,6 +3,7 @@ using AiLearningPlatform.Infrastructure.Data;
 using AiLearningPlatform.Models.Domain.Entities;
 using AiLearningPlatform.Models.Domain.Enums;
 using AiLearningPlatform.Models.DTOs.LearningAnalytics;
+using AiLearningPlatform.Services.Implementations.Analytics;
 using AiLearningPlatform.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -136,43 +137,10 @@ public sealed class StudentKnowledgeAnalyticsService
 
         foreach (var concept in concepts)
         {
-            var observations = assessmentsByConcept[concept.Id]
-                .ToArray();
 
-            var questionsCount = observations
-                .Select(x => x.QuestionId)
-                .Distinct()
-                .Count();
+            var observations = assessmentsByConcept[concept.Id].ToArray();
 
-            decimal? mastery = null;
-
-            if (questionsCount > 0)
-            {
-                var totalWeight = observations.Sum(x =>
-                    (decimal)x.QuestionPoints /
-                    Math.Max(1, x.LinkedConceptsCount));
-
-                var earnedWeight = observations
-                    .Where(x => x.IsCorrect)
-                    .Sum(x =>
-                        (decimal)x.QuestionPoints /
-                        Math.Max(1, x.LinkedConceptsCount));
-
-                if (totalWeight > 0)
-                {
-                    mastery = Math.Round(
-                        earnedWeight * 100m / totalWeight,
-                        1,
-                        MidpointRounding.AwayFromZero);
-                }
-            }
-
-            var dataStatus = questionsCount switch
-            {
-                0 => "NoData",
-                < 3 => "Limited",
-                _ => "Sufficient"
-            };
+            var calculation = ConceptMasteryCalculator.Calculate(observations);
 
             conceptResults.Add(new ConceptMasteryDto
             {
@@ -180,20 +148,17 @@ public sealed class StudentKnowledgeAnalyticsService
                 Name = concept.Name,
                 Description = concept.Description,
 
-                ObservedMasteryPercent = mastery,
-
-                QuestionsCount = questionsCount,
-                AnsweredQuestionsCount = observations
-                    .Count(x => x.IsAnswered),
-                CorrectAnswersCount = observations
-                    .Count(x => x.IsCorrect),
+                ObservedMasteryPercent = calculation.Percent,
+                QuestionsCount = calculation.QuestionsCount,
+                AnsweredQuestionsCount = calculation.AnsweredCount,
+                CorrectAnswersCount = calculation.CorrectCount,
+                DataStatus = calculation.DataStatus,
 
                 TestsCount = observations
                     .Select(x => x.TestAttemptId)
                     .Distinct()
-                    .Count(),
+                    .Count()
 
-                DataStatus = dataStatus
             });
         }
 
@@ -372,33 +337,47 @@ public sealed class StudentKnowledgeAnalyticsService
         result.Concepts = conceptResults;
 
         result.Recommendations = conceptResults
-            .Where(x =>
-                x.DataStatus == "Sufficient" &&
-                (x.ReviewPriority == "High" ||
-                 x.ReviewPriority == "Medium"))
-            .OrderBy(x => x.ReviewPriority == "High" ? 0 : 1)
-            .ThenBy(x => x.ObservedMasteryPercent)
-            .Take(5)
-            .Select(x => new StudyRecommendationDto
-            {
-                ConceptId = x.ConceptId,
-                ConceptName = x.Name,
-                Priority = x.ReviewPriority,
-                ObservedMasteryPercent =
-                    x.ObservedMasteryPercent,
+      .Where(x =>
+          x.ObservedMasteryPercent.HasValue &&
+          (
+              x.ReviewPriority == "High" ||
+              x.ReviewPriority == "Medium" ||
+              (x.DataStatus == "Limited" &&
+               x.ObservedMasteryPercent.Value < 60m)
+          ))
+      .OrderBy(x =>
+          x.DataStatus == "Sufficient" ? 0 : 1)
+      .ThenBy(x => x.ObservedMasteryPercent)
+      .Take(5)
+      .Select(x => new StudyRecommendationDto
+      {
+          ConceptId = x.ConceptId,
+          ConceptName = x.Name,
 
-                Reason = x.ObservedMasteryPercent < 60m
-                    ? "За результатами виконаних завдань " +
-                      "це поняття потребує повторення."
-                    : x.PrerequisiteRiskPercent >= 40m
-                        ? "Рекомендовано перевірити знання " +
-                          "навчальних передумов цього поняття."
-                        : "Рекомендовано додатково " +
-                          "закріпити це поняття.",
+          Priority = x.DataStatus == "Limited"
+              ? "Preliminary"
+              : x.ReviewPriority,
 
-                Materials = x.Materials.ToList()
-            })
-            .ToList();
+          ObservedMasteryPercent =
+              x.ObservedMasteryPercent,
+
+          Reason = x.DataStatus == "Limited"
+              ? "За доступними відповідями виявлено труднощі " +
+                "з цим поняттям. Рекомендуємо повторити " +
+                "матеріал. Висновок попередній, оскільки " +
+                "кількість перевірочних питань обмежена."
+              : x.ObservedMasteryPercent < 60m
+                  ? "За результатами виконаних завдань " +
+                    "це поняття потребує повторення."
+                  : x.PrerequisiteRiskPercent >= 40m
+                      ? "Рекомендовано перевірити знання " +
+                        "навчальних передумов цього поняття."
+                      : "Рекомендовано додатково " +
+                        "закріпити це поняття.",
+
+          Materials = x.Materials.ToList()
+      })
+      .ToList();
 
         result.Summary = new StudentKnowledgeSummaryDto
         {
@@ -423,7 +402,11 @@ public sealed class StudentKnowledgeAnalyticsService
             CompletedAttempts = attempts.Count,
 
             ExcludedLatestAttempts = latestAttempts
-                .Count(x => !x.KnowledgeAssessmentsCaptured)
+                .Count(x => !x.KnowledgeAssessmentsCaptured),
+
+            PreliminaryConceptsNeedingReview = conceptResults.Count(x =>
+                x.DataStatus == "Limited" &&
+                x.ObservedMasteryPercent < 60m),
         };
 
         result.AttemptHistory = attempts

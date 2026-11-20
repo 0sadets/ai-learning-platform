@@ -190,7 +190,6 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 // SERVICES
 builder.Services.AddScoped<IAuthService, AuthService>();
-
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<ICourseService, CourseService>();
 builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
@@ -209,25 +208,22 @@ builder.Services.AddScoped<ILinkMaterialSnapshotStore, LinkMaterialSnapshotStore
 builder.Services.AddScoped<ILinkLearningContentService, LinkLearningContentService>();
 builder.Services.AddScoped<IKnowledgeGraphGenerationService, KnowledgeGraphGenerationService>();
 builder.Services.AddScoped<IKnowledgeGraphCrossChunkRelationService, KnowledgeGraphCrossChunkRelationService>();
-
-
 builder.Services.AddScoped<IKnowledgeGraphCrossChunkRelationValidator, KnowledgeGraphCrossChunkRelationValidator>();
-
 builder.Services.AddScoped<IKnowledgeGraphService, KnowledgeGraphService>();
-
 builder.Services.AddScoped<IKnowledgeTopicGenerationService, KnowledgeTopicGenerationService>();
-
 builder.Services.AddScoped<IKnowledgeTopicService, KnowledgeTopicService>();
-
-
 builder.Services.AddScoped<IKnowledgeConceptMatchingService, KnowledgeConceptMatchingService>();
-
 builder.Services.AddScoped<IKnowledgeGraphRelationEnrichmentService, KnowledgeGraphRelationEnrichmentService>();
 builder.Services.AddScoped<IKnowledgeGraphEditingService,  KnowledgeGraphEditingService>();
 builder.Services.AddScoped<IKnowledgeGraphSourceStateService, KnowledgeGraphSourceStateService>();
 builder.Services.AddScoped<QuestionConceptBindingService>();
 builder.Services.AddScoped<QuestionConceptSuggestionService>();
 builder.Services.AddScoped<IStudentKnowledgeAnalyticsService, StudentKnowledgeAnalyticsService>();
+builder.Services.AddScoped<ITeacherKnowledgeAnalyticsService, TeacherKnowledgeAnalyticsService>();
+
+
+
+
 
 
 builder.Services.AddHttpClient<
