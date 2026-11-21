@@ -1,5 +1,5 @@
 ﻿using AiLearningPlatform.Exceptions;
-using AiLearningPlatform.Infrastructure.Data;
+using AiLearningPlatform.Infrastructure.Repositories.Interfaces;
 using AiLearningPlatform.Models.Domain.Entities;
 using AiLearningPlatform.Models.Domain.Enums;
 using AiLearningPlatform.Models.DTOs.LearningAnalytics;
@@ -12,16 +12,47 @@ namespace AiLearningPlatform.Services.Implementations;
 public sealed class TeacherKnowledgeAnalyticsService
     : ITeacherKnowledgeAnalyticsService
 {
-    private readonly ApplicationDbContext _db;
-
     private const int MinStudentsForGroupConclusions = 5;
     private const int MinQuestions = 3;
+
+    private readonly IRepository<Course> _courseRepository;
+    private readonly IRepository<Enrollment> _enrollmentRepository;
+    private readonly IRepository<CourseKnowledgeGraph> _graphRepository;
+    private readonly IRepository<KnowledgeConcept> _conceptRepository;
+    private readonly IRepository<TestAttempt> _attemptRepository;
+    private readonly IRepository<TestAttemptConceptAssessment> _assessmentRepository;
+    private readonly IRepository<Test> _testRepository;
+    private readonly IRepository<Question> _questionRepository;
+    private readonly IRepository<StudentAnswer> _studentAnswerRepository;
+    private readonly IRepository<KnowledgeTopic> _topicRepository;
+    private readonly IRepository<KnowledgeTopicConcept> _topicConceptRepository;
     private readonly IStudentKnowledgeAnalyticsService _studentAnalytics;
 
     public TeacherKnowledgeAnalyticsService(
-        ApplicationDbContext db, IStudentKnowledgeAnalyticsService studentAnalytics)
+        IRepository<Course> courseRepository,
+        IRepository<Enrollment> enrollmentRepository,
+        IRepository<CourseKnowledgeGraph> graphRepository,
+        IRepository<KnowledgeConcept> conceptRepository,
+        IRepository<TestAttempt> attemptRepository,
+        IRepository<TestAttemptConceptAssessment> assessmentRepository,
+        IRepository<Test> testRepository,
+        IRepository<Question> questionRepository,
+        IRepository<StudentAnswer> studentAnswerRepository,
+        IRepository<KnowledgeTopic> topicRepository,
+        IRepository<KnowledgeTopicConcept> topicConceptRepository,
+        IStudentKnowledgeAnalyticsService studentAnalytics)
     {
-        _db = db;
+        _courseRepository = courseRepository;
+        _enrollmentRepository = enrollmentRepository;
+        _graphRepository = graphRepository;
+        _conceptRepository = conceptRepository;
+        _attemptRepository = attemptRepository;
+        _assessmentRepository = assessmentRepository;
+        _testRepository = testRepository;
+        _questionRepository = questionRepository;
+        _studentAnswerRepository = studentAnswerRepository;
+        _topicRepository = topicRepository;
+        _topicConceptRepository = topicConceptRepository;
         _studentAnalytics = studentAnalytics;
     }
 
@@ -31,7 +62,7 @@ public sealed class TeacherKnowledgeAnalyticsService
         int teacherUserId,
         CancellationToken cancellationToken = default)
     {
-        var course = await _db.Set<Course>()
+        var course = await _courseRepository.Query()
             .AsNoTracking()
             .FirstOrDefaultAsync(x =>
                 x.Id == courseId && !x.IsArchived,
@@ -44,7 +75,7 @@ public sealed class TeacherKnowledgeAnalyticsService
             throw new ForbiddenException(
                 "Аналітика доступна лише власнику курсу.");
 
-        var isEnrolled = await _db.Set<Enrollment>()
+        var isEnrolled = await _enrollmentRepository.Query()
             .AsNoTracking()
             .AnyAsync(x =>
                 x.CourseId == courseId &&
@@ -66,7 +97,7 @@ public sealed class TeacherKnowledgeAnalyticsService
         int teacherUserId,
         CancellationToken cancellationToken = default)
     {
-        var course = await _db.Set<Course>()
+        var course = await _courseRepository.Query()
             .AsNoTracking()
             .Where(x => x.Id == courseId && !x.IsArchived)
             .Select(x => new
@@ -83,7 +114,7 @@ public sealed class TeacherKnowledgeAnalyticsService
             throw new ForbiddenException(
                 "Аналітика доступна лише власнику курсу.");
 
-        var graph = await _db.Set<CourseKnowledgeGraph>()
+        var graph = await _graphRepository.Query()
             .AsNoTracking()
             .Where(x => x.CourseId == courseId)
             .Select(x => new { x.Id, x.Revision })
@@ -100,7 +131,7 @@ public sealed class TeacherKnowledgeAnalyticsService
             CalculatedAtUtc = DateTime.UtcNow
         };
 
-        var conceptRows = await _db.Set<KnowledgeConcept>()
+        var conceptRows = await _conceptRepository.Query()
             .AsNoTracking()
             .Where(x =>
                 x.CourseKnowledgeGraphId == graph.Id &&
@@ -112,7 +143,7 @@ public sealed class TeacherKnowledgeAnalyticsService
             .Select(x => x.Id)
             .ToHashSet();
 
-        var attempts = await _db.Set<TestAttempt>()
+        var attempts = await _attemptRepository.Query()
             .AsNoTracking()
             .Where(x =>
                 x.Test.CourseId == courseId &&
@@ -148,21 +179,20 @@ public sealed class TeacherKnowledgeAnalyticsService
             .Select(x => x.Id)
             .ToArray();
 
-        var assessments = await _db
-            .Set<TestAttemptConceptAssessment>()
+        var assessments = await _assessmentRepository.Query()
             .AsNoTracking()
             .Where(x =>
                 snapshotAttemptIds.Contains(x.TestAttemptId) &&
                 activeConceptIds.Contains(x.KnowledgeConceptId))
             .ToListAsync(cancellationToken);
 
-        var testIds = await _db.Set<Test>()
+        var testIds = await _testRepository.Query()
             .AsNoTracking()
             .Where(x => x.CourseId == courseId)
             .Select(x => x.Id)
             .ToArrayAsync(cancellationToken);
 
-        var questions = await _db.Set<Question>()
+        var questions = await _questionRepository.Query()
             .AsNoTracking()
             .AsSplitQuery()
             .Where(x => testIds.Contains(x.TestId))
@@ -172,7 +202,7 @@ public sealed class TeacherKnowledgeAnalyticsService
             .ThenBy(x => x.Order)
             .ToListAsync(cancellationToken);
 
-        var answers = await _db.Set<StudentAnswer>()
+        var answers = await _studentAnswerRepository.Query()
             .AsNoTracking()
             .Where(x =>
                 latestAttemptIds.Contains(x.TestAttemptId))
@@ -316,7 +346,7 @@ public sealed class TeacherKnowledgeAnalyticsService
             attemptsById,
             questionableQuestionIds);
 
-        var topics = await _db.Set<KnowledgeTopic>()
+        var topics = await _topicRepository.Query()
             .AsNoTracking()
             .Where(x =>
                 x.CourseKnowledgeGraphId == graph.Id &&
@@ -330,7 +360,7 @@ public sealed class TeacherKnowledgeAnalyticsService
 
         var topicIds = topics.Select(x => x.Id).ToArray();
 
-        var topicLinks = await _db.Set<KnowledgeTopicConcept>()
+        var topicLinks = await _topicConceptRepository.Query()
             .AsNoTracking()
             .Where(x =>
                 topicIds.Contains(x.KnowledgeTopicId) &&
@@ -427,7 +457,7 @@ public sealed class TeacherKnowledgeAnalyticsService
             .ThenBy(x => x.FirstName)
             .ToList();
 
-        var enrolledCount = await _db.Set<Enrollment>()
+        var enrolledCount = await _enrollmentRepository.Query()
             .AsNoTracking()
             .CountAsync(x => x.CourseId == courseId, cancellationToken);
 
