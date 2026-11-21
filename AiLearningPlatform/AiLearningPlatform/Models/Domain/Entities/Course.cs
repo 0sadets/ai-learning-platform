@@ -15,6 +15,7 @@ namespace AiLearningPlatform.Models.Domain.Entities
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
         public bool IsArchived { get; set; }
+        public string? SeedKey { get; set; }
 
         public ApplicationUser CreatedByUser { get; set; } = null!;
 

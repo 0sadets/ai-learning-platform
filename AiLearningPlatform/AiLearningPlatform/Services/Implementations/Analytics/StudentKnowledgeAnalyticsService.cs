@@ -1,5 +1,6 @@
-﻿using AiLearningPlatform.Exceptions;
-using AiLearningPlatform.Infrastructure.Data;
+﻿
+using AiLearningPlatform.Exceptions;
+using AiLearningPlatform.Infrastructure.Repositories.Interfaces;
 using AiLearningPlatform.Models.Domain.Entities;
 using AiLearningPlatform.Models.Domain.Enums;
 using AiLearningPlatform.Models.DTOs.LearningAnalytics;
@@ -12,12 +13,42 @@ namespace AiLearningPlatform.Services.Implementations;
 public sealed class StudentKnowledgeAnalyticsService
     : IStudentKnowledgeAnalyticsService
 {
-    private readonly ApplicationDbContext _db;
+    private readonly IRepository<Course> _courseRepository;
+    private readonly IRepository<Enrollment> _enrollmentRepository;
+    private readonly IRepository<CourseKnowledgeGraph> _graphRepository;
+    private readonly IRepository<KnowledgeConcept> _conceptRepository;
+    private readonly IRepository<TestAttempt> _testAttemptRepository;
+    private readonly IRepository<Test> _testRepository;
+    private readonly IRepository<TestAttemptConceptAssessment> _assessmentRepository;
+    private readonly IRepository<KnowledgeRelation> _relationRepository;
+    private readonly IRepository<KnowledgeConceptEvidence> _evidenceRepository;
+    private readonly IRepository<KnowledgeTopic> _topicRepository;
+    private readonly IRepository<KnowledgeTopicConcept> _topicConceptRepository;
 
     public StudentKnowledgeAnalyticsService(
-        ApplicationDbContext db)
+        IRepository<Course> courseRepository,
+        IRepository<Enrollment> enrollmentRepository,
+        IRepository<CourseKnowledgeGraph> graphRepository,
+        IRepository<KnowledgeConcept> conceptRepository,
+        IRepository<TestAttempt> testAttemptRepository,
+        IRepository<Test> testRepository,
+        IRepository<TestAttemptConceptAssessment> assessmentRepository,
+        IRepository<KnowledgeRelation> relationRepository,
+        IRepository<KnowledgeConceptEvidence> evidenceRepository,
+        IRepository<KnowledgeTopic> topicRepository,
+        IRepository<KnowledgeTopicConcept> topicConceptRepository)
     {
-        _db = db;
+        _courseRepository = courseRepository;
+        _enrollmentRepository = enrollmentRepository;
+        _graphRepository = graphRepository;
+        _conceptRepository = conceptRepository;
+        _testAttemptRepository = testAttemptRepository;
+        _testRepository = testRepository;
+        _assessmentRepository = assessmentRepository;
+        _relationRepository = relationRepository;
+        _evidenceRepository = evidenceRepository;
+        _topicRepository = topicRepository;
+        _topicConceptRepository = topicConceptRepository;
     }
 
     public async Task<StudentKnowledgeAnalyticsDto> GetAsync(
@@ -25,7 +56,7 @@ public sealed class StudentKnowledgeAnalyticsService
         int userId,
         CancellationToken cancellationToken = default)
     {
-        var course = await _db.Set<Course>()
+        var course = await _courseRepository.Query()
             .AsNoTracking()
             .Where(x => x.Id == courseId && !x.IsArchived)
             .Select(x => new
@@ -40,7 +71,7 @@ public sealed class StudentKnowledgeAnalyticsService
 
         if (course.CreatedByUserId != userId)
         {
-            var isEnrolled = await _db.Set<Enrollment>()
+            var isEnrolled = await _enrollmentRepository.Query()
                 .AsNoTracking()
                 .AnyAsync(x =>
                     x.CourseId == courseId &&
@@ -52,7 +83,7 @@ public sealed class StudentKnowledgeAnalyticsService
                     "Ви не є учасником цього курсу.");
         }
 
-        var graph = await _db.Set<CourseKnowledgeGraph>()
+        var graph = await _graphRepository.Query()
             .AsNoTracking()
             .Where(x => x.CourseId == courseId)
             .Select(x => new
@@ -73,7 +104,7 @@ public sealed class StudentKnowledgeAnalyticsService
             CalculatedAtUtc = DateTime.UtcNow
         };
 
-        var concepts = await _db.Set<KnowledgeConcept>()
+        var concepts = await _conceptRepository.Query()
             .AsNoTracking()
             .Where(x =>
                 x.CourseKnowledgeGraphId == graph.Id &&
@@ -91,7 +122,7 @@ public sealed class StudentKnowledgeAnalyticsService
             .Select(x => x.Id)
             .ToHashSet();
 
-        var attempts = await _db.Set<TestAttempt>()
+        var attempts = await _testAttemptRepository.Query()
             .AsNoTracking()
             .Where(x =>
                 x.UserId == userId &&
@@ -108,6 +139,42 @@ public sealed class StudentKnowledgeAnalyticsService
             })
             .ToListAsync(cancellationToken);
 
+        var availableTestIds = await _testRepository.Query()
+            .AsNoTracking()
+            .Where(x =>
+                x.CourseId == courseId &&
+                x.IsPublished &&
+                !x.IsArchived)
+            .Select(x => x.Id)
+            .ToArrayAsync(cancellationToken);
+
+        var completedTestIds = attempts
+            .Select(x => x.TestId)
+            .ToHashSet();
+
+        var totalAvailableTests = availableTestIds.Length;
+
+        var completedAvailableTests = availableTestIds
+            .Count(id => completedTestIds.Contains(id));
+
+        var notCompletedAvailableTests =
+            totalAvailableTests - completedAvailableTests;
+
+        decimal? completionPercent = totalAvailableTests > 0
+            ? Math.Round(
+                completedAvailableTests * 100m / totalAvailableTests,
+                1,
+                MidpointRounding.AwayFromZero)
+            : null;
+
+        result.TestProgress = new StudentCourseTestProgressDto
+        {
+            TotalAvailableTests = totalAvailableTests,
+            CompletedAvailableTests = completedAvailableTests,
+            NotCompletedAvailableTests = notCompletedAvailableTests,
+            CompletionPercent = completionPercent
+        };
+
         var latestAttempts = attempts
             .GroupBy(x => x.TestId)
             .Select(group => group
@@ -121,26 +188,26 @@ public sealed class StudentKnowledgeAnalyticsService
             .Select(x => x.Id)
             .ToArray();
 
-        var assessments = await _db
-            .Set<TestAttemptConceptAssessment>()
+        var assessments = await _assessmentRepository.Query()
             .AsNoTracking()
             .Where(x =>
                 includedAttemptIds.Contains(x.TestAttemptId))
             .ToListAsync(cancellationToken);
 
         var assessmentsByConcept = assessments
-            .Where(x => activeConceptIds.Contains(
-                x.KnowledgeConceptId))
+            .Where(x =>
+                activeConceptIds.Contains(x.KnowledgeConceptId))
             .ToLookup(x => x.KnowledgeConceptId);
 
         var conceptResults = new List<ConceptMasteryDto>();
 
         foreach (var concept in concepts)
         {
+            var observations = assessmentsByConcept[concept.Id]
+                .ToArray();
 
-            var observations = assessmentsByConcept[concept.Id].ToArray();
-
-            var calculation = ConceptMasteryCalculator.Calculate(observations);
+            var calculation =
+                ConceptMasteryCalculator.Calculate(observations);
 
             conceptResults.Add(new ConceptMasteryDto
             {
@@ -158,14 +225,13 @@ public sealed class StudentKnowledgeAnalyticsService
                     .Select(x => x.TestAttemptId)
                     .Distinct()
                     .Count()
-
             });
         }
 
         var conceptById = conceptResults
             .ToDictionary(x => x.ConceptId);
 
-        var relations = await _db.Set<KnowledgeRelation>()
+        var relations = await _relationRepository.Query()
             .AsNoTracking()
             .Where(x =>
                 x.Type == KnowledgeRelationType.PrerequisiteFor &&
@@ -183,7 +249,8 @@ public sealed class StudentKnowledgeAnalyticsService
         foreach (var concept in conceptResults)
         {
             var prerequisites = relations
-                .Where(x => x.TargetConceptId == concept.ConceptId)
+                .Where(x =>
+                    x.TargetConceptId == concept.ConceptId)
                 .Select(x => x.SourceConceptId)
                 .Distinct()
                 .Where(conceptById.ContainsKey)
@@ -202,7 +269,8 @@ public sealed class StudentKnowledgeAnalyticsService
                     100m - weakest;
 
                 concept.WeakPrerequisiteConceptIds = prerequisites
-                    .Where(x => x.ObservedMasteryPercent < 60m)
+                    .Where(x =>
+                        x.ObservedMasteryPercent < 60m)
                     .Select(x => x.ConceptId)
                     .ToList();
             }
@@ -212,8 +280,7 @@ public sealed class StudentKnowledgeAnalyticsService
 
         var conceptIds = activeConceptIds.ToArray();
 
-        var evidenceRows = await _db
-            .Set<KnowledgeConceptEvidence>()
+        var evidenceRows = await _evidenceRepository.Query()
             .AsNoTracking()
             .Where(x =>
                 conceptIds.Contains(x.KnowledgeConceptId))
@@ -249,7 +316,7 @@ public sealed class StudentKnowledgeAnalyticsService
                 .ToList();
         }
 
-        var topicRows = await _db.Set<KnowledgeTopic>()
+        var topicRows = await _topicRepository.Query()
             .AsNoTracking()
             .Where(x =>
                 x.CourseKnowledgeGraphId == graph.Id &&
@@ -269,7 +336,7 @@ public sealed class StudentKnowledgeAnalyticsService
             .Select(x => x.Id)
             .ToArray();
 
-        var topicLinks = await _db.Set<KnowledgeTopicConcept>()
+        var topicLinks = await _topicConceptRepository.Query()
             .AsNoTracking()
             .Where(x =>
                 topicIds.Contains(x.KnowledgeTopicId) &&
@@ -297,7 +364,8 @@ public sealed class StudentKnowledgeAnalyticsService
                 .ToArray();
 
             var assessed = members
-                .Where(x => x.ObservedMasteryPercent.HasValue)
+                .Where(x =>
+                    x.ObservedMasteryPercent.HasValue)
                 .ToArray();
 
             decimal? topicMastery = assessed.Length > 0
@@ -337,62 +405,71 @@ public sealed class StudentKnowledgeAnalyticsService
         result.Concepts = conceptResults;
 
         result.Recommendations = conceptResults
-      .Where(x =>
-          x.ObservedMasteryPercent.HasValue &&
-          (
-              x.ReviewPriority == "High" ||
-              x.ReviewPriority == "Medium" ||
-              (x.DataStatus == "Limited" &&
-               x.ObservedMasteryPercent.Value < 60m)
-          ))
-      .OrderBy(x =>
-          x.DataStatus == "Sufficient" ? 0 : 1)
-      .ThenBy(x => x.ObservedMasteryPercent)
-      .Take(5)
-      .Select(x => new StudyRecommendationDto
-      {
-          ConceptId = x.ConceptId,
-          ConceptName = x.Name,
+            .Where(x =>
+                x.ObservedMasteryPercent.HasValue &&
+                (
+                    x.ReviewPriority == "High" ||
+                    x.ReviewPriority == "Medium" ||
+                    (
+                        x.DataStatus == "Limited" &&
+                        x.ObservedMasteryPercent.Value < 60m
+                    )
+                ))
+            .OrderBy(x =>
+                x.DataStatus == "Sufficient" ? 0 : 1)
+            .ThenBy(x => x.ObservedMasteryPercent)
+            .Take(5)
+            .Select(x => new StudyRecommendationDto
+            {
+                ConceptId = x.ConceptId,
+                ConceptName = x.Name,
 
-          Priority = x.DataStatus == "Limited"
-              ? "Preliminary"
-              : x.ReviewPriority,
+                Priority = x.DataStatus == "Limited"
+                    ? "Preliminary"
+                    : x.ReviewPriority,
 
-          ObservedMasteryPercent =
-              x.ObservedMasteryPercent,
+                ObservedMasteryPercent =
+                    x.ObservedMasteryPercent,
 
-          Reason = x.DataStatus == "Limited"
-              ? "За доступними відповідями виявлено труднощі " +
-                "з цим поняттям. Рекомендуємо повторити " +
-                "матеріал. Висновок попередній, оскільки " +
-                "кількість перевірочних питань обмежена."
-              : x.ObservedMasteryPercent < 60m
-                  ? "За результатами виконаних завдань " +
-                    "це поняття потребує повторення."
-                  : x.PrerequisiteRiskPercent >= 40m
-                      ? "Рекомендовано перевірити знання " +
-                        "навчальних передумов цього поняття."
-                      : "Рекомендовано додатково " +
-                        "закріпити це поняття.",
+                Reason = x.DataStatus == "Limited"
+                    ? "За доступними відповідями виявлено труднощі " +
+                      "з цим поняттям. Рекомендуємо повторити " +
+                      "матеріал. Висновок попередній, оскільки " +
+                      "кількість перевірочних питань обмежена."
+                    : x.ObservedMasteryPercent < 60m
+                        ? "За результатами виконаних завдань " +
+                          "це поняття потребує повторення."
+                        : x.PrerequisiteRiskPercent >= 40m
+                            ? "Рекомендовано перевірити знання " +
+                              "навчальних передумов цього поняття."
+                            : "Рекомендовано додатково " +
+                              "закріпити це поняття.",
 
-          Materials = x.Materials.ToList()
-      })
-      .ToList();
+                Materials = x.Materials.ToList()
+            })
+            .ToList();
 
         result.Summary = new StudentKnowledgeSummaryDto
         {
             TotalConcepts = conceptResults.Count,
 
             AssessedConcepts = conceptResults
-                .Count(x => x.ObservedMasteryPercent.HasValue),
+                .Count(x =>
+                    x.ObservedMasteryPercent.HasValue),
 
             SufficientlyAssessedConcepts = conceptResults
-                .Count(x => x.DataStatus == "Sufficient"),
+                .Count(x =>
+                    x.DataStatus == "Sufficient"),
 
             ConceptsNeedingReview = conceptResults
                 .Count(x =>
                     x.ReviewPriority == "High" ||
                     x.ReviewPriority == "Medium"),
+
+            PreliminaryConceptsNeedingReview = conceptResults
+                .Count(x =>
+                    x.DataStatus == "Limited" &&
+                    x.ObservedMasteryPercent < 60m),
 
             CompletedTests = attempts
                 .Select(x => x.TestId)
@@ -402,11 +479,7 @@ public sealed class StudentKnowledgeAnalyticsService
             CompletedAttempts = attempts.Count,
 
             ExcludedLatestAttempts = latestAttempts
-                .Count(x => !x.KnowledgeAssessmentsCaptured),
-
-            PreliminaryConceptsNeedingReview = conceptResults.Count(x =>
-                x.DataStatus == "Limited" &&
-                x.ObservedMasteryPercent < 60m),
+                .Count(x => !x.KnowledgeAssessmentsCaptured)
         };
 
         result.AttemptHistory = attempts

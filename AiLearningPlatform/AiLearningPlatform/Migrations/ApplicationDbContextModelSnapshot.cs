@@ -264,6 +264,10 @@ namespace AiLearningPlatform.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<string>("SeedKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -277,6 +281,9 @@ namespace AiLearningPlatform.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("SeedKey")
+                        .IsUnique();
 
                     b.ToTable("Courses");
                 });

@@ -10,6 +10,7 @@ public sealed class StudentKnowledgeAnalyticsDto
 
     public StudentKnowledgeSummaryDto Summary { get; set; } = new();
 
+    public StudentCourseTestProgressDto TestProgress { get; set; } = new();
     public List<ConceptMasteryDto> Concepts { get; set; } = new();
     public List<TopicMasteryDto> Topics { get; set; } = new();
 
@@ -34,6 +35,18 @@ public sealed class StudentKnowledgeSummaryDto
     public int ExcludedLatestAttempts { get; set; }
 
     public int PreliminaryConceptsNeedingReview { get; set; }
+}
+
+
+public sealed class StudentCourseTestProgressDto
+{
+    public int TotalAvailableTests { get; set; }
+
+    public int CompletedAvailableTests { get; set; }
+
+    public int NotCompletedAvailableTests { get; set; }
+
+    public decimal? CompletionPercent { get; set; }
 }
 
 public sealed class ConceptMasteryDto

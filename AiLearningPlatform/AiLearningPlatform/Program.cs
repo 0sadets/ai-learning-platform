@@ -16,6 +16,7 @@ using System.Security.Claims;
 using System.Threading.RateLimiting;
 using AiLearningPlatform.Services.BackgroundJobs;
 using AiLearningPlatform.Services.Implementations.Links;
+using AiLearningPlatform.Infrastructure.Data.Seeders;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -220,7 +221,7 @@ builder.Services.AddScoped<QuestionConceptBindingService>();
 builder.Services.AddScoped<QuestionConceptSuggestionService>();
 builder.Services.AddScoped<IStudentKnowledgeAnalyticsService, StudentKnowledgeAnalyticsService>();
 builder.Services.AddScoped<ITeacherKnowledgeAnalyticsService, TeacherKnowledgeAnalyticsService>();
-
+builder.Services.AddScoped<DemoDataSeeder>();
 
 
 
@@ -317,7 +318,23 @@ builder.Services.AddCors(options =>
 
 
 var app = builder.Build();
+if (app.Configuration.GetValue<bool>("DemoSeed:Enabled"))
+{
+    if (!app.Environment.IsDevelopment() &&
+        !app.Configuration.GetValue<bool>(
+            "DemoSeed:AllowOutsideDevelopment"))
+    {
+        throw new InvalidOperationException(
+            "Demo seed outside Development is not allowed.");
+    }
 
+    using var scope = app.Services.CreateScope();
+
+    var seeder = scope.ServiceProvider
+        .GetRequiredService<DemoDataSeeder>();
+
+    await seeder.SeedAsync();
+}
 // Configure the HTTP request pipeline.
 //if (app.Environment.IsDevelopment())
 //{
