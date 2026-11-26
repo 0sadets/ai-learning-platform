@@ -188,8 +188,6 @@ namespace AiLearningPlatform.Services.Implementations
 
             await _enrollmentRepository.SaveAsync();
 
-            // TODO:
-            // Тут пізніше можна надіслати email про видалення з курсу.
         }
 
         private async Task<Course> GetOwnedCourseAsync(int courseId)
@@ -213,8 +211,7 @@ namespace AiLearningPlatform.Services.Implementations
             return course;
         }
 
-        private static EnrollmentDto MapEnrollment(
-            Enrollment enrollment)
+        private EnrollmentDto MapEnrollment(Enrollment enrollment)
         {
             return new EnrollmentDto
             {
@@ -225,7 +222,12 @@ namespace AiLearningPlatform.Services.Implementations
                 LastName = enrollment.User.LastName,
                 Email = enrollment.User.Email ?? string.Empty,
                 EnrolledAt = enrollment.EnrolledAt,
-                Source = enrollment.Source
+                Source = enrollment.Source,
+                AvatarUrl = !string.IsNullOrWhiteSpace(enrollment.User.AvatarStorageKey)
+                    ? _fileStorageService.GetPresignedUrl(
+                        enrollment.User.AvatarStorageKey,
+                        TimeSpan.FromHours(1))
+                    : null
             };
         }
 

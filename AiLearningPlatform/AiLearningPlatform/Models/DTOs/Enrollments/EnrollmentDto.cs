@@ -19,5 +19,7 @@ namespace AiLearningPlatform.Models.DTOs.Enrollments
         public DateTime EnrolledAt { get; set; }
 
         public EnrollmentSource Source { get; set; }
+
+        public string? AvatarUrl { get; set; }
     }
 }
