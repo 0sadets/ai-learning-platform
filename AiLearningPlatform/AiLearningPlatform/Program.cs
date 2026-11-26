@@ -131,7 +131,7 @@ builder.Services
 builder.Services.AddAuthorization();
 // ліміт на аі запити
 var aiRequestsPerHour =
-    builder.Environment.IsDevelopment() ? 15 : 3;
+    builder.Environment.IsDevelopment() ? 30 : 20;
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode =
