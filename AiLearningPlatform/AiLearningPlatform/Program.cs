@@ -222,8 +222,8 @@ builder.Services.AddScoped<QuestionConceptSuggestionService>();
 builder.Services.AddScoped<IStudentKnowledgeAnalyticsService, StudentKnowledgeAnalyticsService>();
 builder.Services.AddScoped<ITeacherKnowledgeAnalyticsService, TeacherKnowledgeAnalyticsService>();
 builder.Services.AddScoped<DemoDataSeeder>();
-
-
+builder.Services.AddScoped<ITestQuestionImportService, TestQuestionImportService>();
+builder.Services.AddScoped<ITestQuestionExportService, TestQuestionExportService>();
 
 
 
