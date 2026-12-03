@@ -33,7 +33,6 @@ public sealed class OpenAiCompatibleLlmService : ILlmService
             throw new ArgumentException(
                 "Текст запиту не може бути порожнім.");
 
-        // 1. Знаходимо модель за її внутрішнім ключем
         if (!_options.Models.TryGetValue(
                 request.ModelKey,
                 out var model))
@@ -42,7 +41,6 @@ public sealed class OpenAiCompatibleLlmService : ILlmService
                 "Вказану AI-модель не налаштовано.");
         }
 
-        // 2. Визначаємо провайдера та його конфігурацію
         var providerName = model.Provider;
 
         AiProviderOptions providerOptions;
@@ -59,8 +57,6 @@ public sealed class OpenAiCompatibleLlmService : ILlmService
         {
             providerOptions = _options.OpenRouter;
 
-            // На етапі розробки дозволяємо
-            // лише явно безкоштовні OpenRouter-моделі
             if (!model.ModelId.EndsWith(
                     ":free",
                     StringComparison.OrdinalIgnoreCase))
@@ -98,12 +94,10 @@ public sealed class OpenAiCompatibleLlmService : ILlmService
                 $"Некоректна BaseUrl для {providerName}.");
         }
 
-        // 3. Формуємо адресу API
         var endpoint = new Uri(
             baseUri,
             "chat/completions");
 
-        // 4. Формуємо запит до мовної моделі
 
 
         var payload = new Dictionary<string, object?>
@@ -170,7 +164,6 @@ public sealed class OpenAiCompatibleLlmService : ILlmService
 
         httpRequest.Content = JsonContent.Create(payload);
 
-        // Необов'язкові заголовки OpenRouter
         if (providerName.Equals(
                 "OpenRouter",
                 StringComparison.OrdinalIgnoreCase))
@@ -184,7 +177,6 @@ public sealed class OpenAiCompatibleLlmService : ILlmService
                 "Ilearn");
         }
 
-        // 5. Надсилаємо запит і вимірюємо час
         var stopwatch = Stopwatch.StartNew();
 
         using var response = await _httpClient.SendAsync(
@@ -196,7 +188,6 @@ public sealed class OpenAiCompatibleLlmService : ILlmService
 
         stopwatch.Stop();
 
-        // 6. Обробляємо помилки API
         if (!response.IsSuccessStatusCode)
         {
             var description = response.StatusCode switch
@@ -221,7 +212,6 @@ public sealed class OpenAiCompatibleLlmService : ILlmService
                 description);
         }
 
-        // 7. Отримуємо текст згенерованої відповіді
         try
         {
             using var document =
@@ -258,7 +248,6 @@ public sealed class OpenAiCompatibleLlmService : ILlmService
                     "Текст відповіді моделі порожній.");
             }
 
-            // 8. Отримуємо статистику використання токенів
             int? promptTokens = null;
             int? completionTokens = null;
 
@@ -273,7 +262,6 @@ public sealed class OpenAiCompatibleLlmService : ILlmService
                     "completion_tokens");
             }
 
-            // 9. Повертаємо уніфікований результат
             return new LlmGenerationResult(
                 Provider: providerName,
                 ModelId: model.ModelId,

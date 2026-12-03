@@ -206,7 +206,6 @@ public sealed class KnowledgeGraphRelationEnrichmentService
                 "не належать цьому курсу.");
         }
 
-        // Повні тексти фрагментів для перевірки.
         var sourceChunks = new List<CrossChunkSourceDto>();
 
         foreach (var material in materials)
@@ -249,8 +248,6 @@ public sealed class KnowledgeGraphRelationEnrichmentService
 
         var accepted = new List<AcceptedRelation>();
 
-        // Шукаємо додаткові зв'язки в межах
-        // кожної актуальної навчальної теми.
         foreach (var topic in topics)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -503,14 +500,9 @@ public sealed class KnowledgeGraphRelationEnrichmentService
             _relations.Create(relation);
         }
 
-        // Семантичний граф змінився,
-        // тому збільшуємо його ревізію.
         currentGraph.Revision++;
         currentGraph.UpdatedAtUtc = DateTime.UtcNow;
 
-        // Склад понять у темах не змінювався.
-        // Підтверджуємо їхню актуальність
-        // для нової ревізії графа.
         foreach (var topic in currentTopics)
         {
             topic.LastSeenRevision = currentGraph.Revision;

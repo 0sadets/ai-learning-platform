@@ -121,7 +121,6 @@ public sealed class KnowledgeGraphGenerationService
                 "Деякі матеріали не належать курсу.");
         }
 
-        // 1. Отримання навчальних фрагментів
         var chunks = new List<GraphSourceChunk>();
         var materialChunkCounts = new List<string>();
 
@@ -165,7 +164,6 @@ public sealed class KnowledgeGraphGenerationService
                 "AI-модель для побудови графа не налаштована.");
         }
 
-        // 2. Збирання понять і зв'язків
         var concepts = new Dictionary<string, ConceptDraft>(
             StringComparer.Ordinal);
 

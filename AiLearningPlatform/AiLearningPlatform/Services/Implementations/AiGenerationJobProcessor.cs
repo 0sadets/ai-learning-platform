@@ -83,8 +83,6 @@ public sealed class AiGenerationJobProcessor<TDbContext>
             job.CheckpointJson,
             async (progress, token) =>
             {
-                // Усі операції збереження перевіряють
-                // актуальний LeaseToken.
                 var saved = await _leaseService
                     .SaveProgressAsync(
                         job.Id,
@@ -94,9 +92,6 @@ public sealed class AiGenerationJobProcessor<TDbContext>
 
                 if (!saved)
                 {
-                    // Lease втрачено, завершено або
-                    // користувач запросив скасування.
-                    // Не можна продовжувати виклики Gemini.
                     throw new OperationCanceledException(
                         "AI generation job більше " +
                         "не має права запису.",

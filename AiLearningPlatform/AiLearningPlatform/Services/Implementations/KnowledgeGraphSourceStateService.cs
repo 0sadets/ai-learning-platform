@@ -173,8 +173,7 @@ public sealed class KnowledgeGraphSourceStateService
         }
         catch (InvalidOperationException)
         {
-            // У джерел більше немає повного
-            // стану для порівняння.
+            // У джерел більше немає повного стану для порівняння.
         }
 
         return new KnowledgeGraphSourceStatusDto(
