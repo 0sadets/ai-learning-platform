@@ -40,8 +40,6 @@ public static class AiQuestionPlanBuilder
 
         var trueFalseIndex = 0;
 
-        // Чергуємо типи, поки не виконаємо
-        // точну кількість кожного.
         while (plans.Count < total)
         {
             foreach (var type in new[] { 1, 2, 3 })

@@ -92,7 +92,6 @@ public sealed class CourseMaterialContentExtractor
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        // 1. Отримуємо текст залежно від типу
         var text = material.Type switch
         {
             CourseMaterialType.Text =>
@@ -127,12 +126,10 @@ public sealed class CourseMaterialContentExtractor
                 "не містить тексту для обробки.");
         }
 
-        // 2. Розбиваємо отриманий текст на chunks
         var result = _chunkingService.Split(
             text,
             cancellationToken);
 
-        // 3. Повертаємо результат
         return new ExtractedCourseMaterial(
             MaterialId: material.Id,
             Title: material.Title,
@@ -270,14 +267,12 @@ public sealed class CourseMaterialContentExtractor
                 "Для матеріалу не знайдено файл у сховищі.");
         }
 
-        // Перевіряємо метадані перед завантаженням
         if (material.FileSize > _options.MaxFileBytes)
         {
             throw new InvalidOperationException(
                 "Розмір файлу перевищує допустимий.");
         }
 
-        // Визначаємо формат файлу
         var fileName =
             material.OriginalFileName ?? material.StorageKey;
 
@@ -291,7 +286,6 @@ public sealed class CourseMaterialContentExtractor
                 "для AI-обробки.");
         }
 
-        // Завантажуємо фактичний вміст із R2
         var bytes = await _fileStorageService.DownloadAsync(
             material.StorageKey,
             cancellationToken);
@@ -384,8 +378,6 @@ public sealed class CourseMaterialContentExtractor
                 "PDF не містить сторінок.");
         }
 
-        // Максимальна кількість сторінок,
-        // які перевіряємо в одному проході.
         var pagesToInspect = Math.Min(
             totalPages,
             _options.MaxPdfPages);
@@ -393,8 +385,6 @@ public sealed class CourseMaterialContentExtractor
         var extractedPages =
             new List<(int Number, string Text)>();
 
-        // Рівномірно переглядаємо документ,
-        // а не обмежуємося першими сторінками.
         for (var i = 0; i < pagesToInspect; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -429,10 +419,6 @@ public sealed class CourseMaterialContentExtractor
                 "Можливо, документ є сканованим.");
         }
 
-        // Консервативний бюджет, щоб не перевищувати
-        // обмеження поточного chunking.
-        // Це оцінка, а не математична гарантія
-        // для документів із нестандартною версткою.
         var approximateChunkBudget =
             (long)_options.MaxChunksPerMaterial *
             Math.Max(
@@ -469,7 +455,6 @@ public sealed class CourseMaterialContentExtractor
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            // Рівномірна вибірка з доступних сторінок.
             var index = (int)Math.Floor(
                 (i + 0.5) *
                 extractedPages.Count /
@@ -486,7 +471,6 @@ public sealed class CourseMaterialContentExtractor
                 $"[Сторінка {selectedPage.Number}]\n" +
                 selectedPage.Text + "\n\n";
 
-            // Не обрізаємо текст сторінки посеред речення.
             if (builder.Length + value.Length > textBudget)
                 continue;
 
@@ -577,7 +561,6 @@ public sealed class CourseMaterialContentExtractor
             bytes,
             writable: false);
 
-        // UTF-8, із розпізнаванням BOM
         using var reader = new StreamReader(
             stream,
             new UTF8Encoding(

@@ -35,7 +35,6 @@ public sealed class AiGenerationWorker : BackgroundService
             {
                 AiGenerationJob? job;
 
-                // Окремий scope для захоплення job.
                 await using (var scope =
                     _scopeFactory.CreateAsyncScope())
                 {
@@ -98,8 +97,6 @@ public sealed class AiGenerationWorker : BackgroundService
             CancellationTokenSource.CreateLinkedTokenSource(
                 stoppingToken);
 
-        // Heartbeat працює паралельно, але
-        // з окремим DbContext у власному scope.
         var heartbeatTask = RunHeartbeatAsync(
             job.Id,
             leaseToken,
@@ -121,8 +118,6 @@ public sealed class AiGenerationWorker : BackgroundService
                 job,
                 jobCancellation.Token);
 
-            // Генератор завершив роботу.
-            // Фінальний ResultJson уже збережений.
             var completed = await leaseService.CompleteAsync(
                 job.Id,
                 leaseToken,
@@ -136,8 +131,6 @@ public sealed class AiGenerationWorker : BackgroundService
                     "cancellation requested.",
                     job.Id);
 
-                // Якщо причиною було скасування,
-                // підтверджуємо його окремо.
                 await TryAcknowledgeCancellationAsync(
                     job.Id,
                     leaseToken);
@@ -210,9 +203,6 @@ public sealed class AiGenerationWorker : BackgroundService
                 _ => "Не вдалося завершити AI-генерацію."
             };
 
-
-            // Не зберігаємо повний текст винятку
-            // у користувацькому ErrorMessage.
             var failed = await leaseService.FailAsync(
                 job.Id,
                 leaseToken,
@@ -235,7 +225,6 @@ public sealed class AiGenerationWorker : BackgroundService
             }
             catch (OperationCanceledException)
             {
-                // Нормальне завершення heartbeat.
             }
         }
     }
@@ -281,7 +270,6 @@ public sealed class AiGenerationWorker : BackgroundService
         catch (OperationCanceledException)
             when (jobCancellation.IsCancellationRequested)
         {
-            // Очікуване припинення heartbeat.
         }
         catch (Exception ex)
         {
@@ -290,8 +278,6 @@ public sealed class AiGenerationWorker : BackgroundService
                 "Heartbeat failed for AI job {JobId}.",
                 jobId);
 
-            // У разі втрати контролю над lease
-            // безпечніше зупинити генерацію.
             jobCancellation.Cancel();
         }
     }

@@ -39,7 +39,7 @@ public sealed class KnowledgeGraphService : IKnowledgeGraphService
     {
         await _courseAccess.GetForReadAsync(courseId);
 
-        // 1. Граф курсу
+
         var graph = await _graphRepository.Query()
             .AsNoTracking()
             .Where(x => x.CourseId == courseId)
@@ -59,7 +59,6 @@ public sealed class KnowledgeGraphService : IKnowledgeGraphService
                 "Для цього курсу граф знань ще не створено.");
         }
 
-        // 2. Актуальні поняття
         var conceptRows = await _conceptRepository.Query()
             .AsNoTracking()
             .Where(x =>
@@ -77,7 +76,6 @@ public sealed class KnowledgeGraphService : IKnowledgeGraphService
             })
             .ToListAsync(cancellationToken);
 
-        // 3. Джерела понять
         var conceptEvidenceRows =
             await _conceptEvidenceRepository.Query()
                 .AsNoTracking()
@@ -118,7 +116,6 @@ public sealed class KnowledgeGraphService : IKnowledgeGraphService
                     .ToArray()))
             .ToArray();
 
-        // 4. Актуальні відношення
         var relationRows = await _relationRepository.Query()
             .AsNoTracking()
             .Where(x =>
@@ -137,7 +134,6 @@ public sealed class KnowledgeGraphService : IKnowledgeGraphService
             })
             .ToListAsync(cancellationToken);
 
-        // 5. Джерела відношень
         var relationEvidenceRows =
             await _relationEvidenceRepository.Query()
                 .AsNoTracking()

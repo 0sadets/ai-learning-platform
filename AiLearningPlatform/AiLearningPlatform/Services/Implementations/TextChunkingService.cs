@@ -32,7 +32,6 @@ public sealed class TextChunkingService : ITextChunkingService
 
         ValidateOptions();
 
-        // 1. Нормалізуємо текст
         var normalizedText = NormalizeText(text);
 
         if (normalizedText.Length == 0)
@@ -48,7 +47,6 @@ public sealed class TextChunkingService : ITextChunkingService
                 "для поточних налаштувань обробки.");
         }
 
-        // 2. Розбиваємо на фрагменти
         var chunks = new List<TextChunk>();
 
         var chunkSize = _options.ChunkSizeChars;
@@ -64,9 +62,6 @@ public sealed class TextChunkingService : ITextChunkingService
                 start + chunkSize,
                 normalizedText.Length);
 
-            // Якщо це не останній фрагмент,
-            // намагаємося знайти природну межу
-
             if (end < normalizedText.Length)
             {
                 var minBoundary = start +
@@ -76,7 +71,6 @@ public sealed class TextChunkingService : ITextChunkingService
 
                 if (searchCount > 0)
                 {
-                    // Спочатку шукаємо кінець речення
                     var boundary = normalizedText.LastIndexOfAny(
                         SentenceBoundaries,
                         end - 1,
@@ -88,9 +82,6 @@ public sealed class TextChunkingService : ITextChunkingService
                     }
                     else
                     {
-                        // Якщо речення надто довге,
-                        // намагаємося завершити фрагмент
-                        // хоча б після повного слова
                         var space = normalizedText.LastIndexOf(
                             ' ',
                             end - 1,
@@ -103,9 +94,6 @@ public sealed class TextChunkingService : ITextChunkingService
                     }
                 }
             }
-
-            // Не включаємо зайві пробіли
-            // на початку та в кінці фрагмента
             var effectiveStart = start;
             var effectiveEnd = end;
 
@@ -145,15 +133,11 @@ public sealed class TextChunkingService : ITextChunkingService
             if (end >= normalizedText.Length)
                 break;
 
-            // 3. Починаємо наступний фрагмент
-            // трохи раніше — створюємо overlap
 
             var nextStart = Math.Max(
                 start + 1,
                 end - overlap);
 
-            // Якщо overlap потрапив усередину слова,
-            // зміщуємо початок назад до межі слова
             if (nextStart < normalizedText.Length &&
                 nextStart > 0 &&
                 IsWordCharacter(normalizedText[nextStart - 1]) &&
